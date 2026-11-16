@@ -1,0 +1,31 @@
+Package: monitoR
+Title: Camera Trap Monitoring and Data Management Tools
+Version: 0.0.1
+Authors@R: 
+    person(
+      "Muhammad",
+      "Lubis",
+      email = "ilubis85@gmail.com",
+      role = c("aut", "cre")
+    )
+Description:
+    Tools for camera-trap data management, video processing,
+    AI-assisted detection, species annotation, independent-event
+    generation, and preparation of camera-trap datasets for
+    ecological analysis.
+License: GPL-3
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Imports:
+    utils
+Suggests:
+    shiny,
+    DT,
+    jsonlite,
+    dplyr,
+    stringr,
+    lubridate,
+    utils,
+    magick,
+    shiny
+Config/roxygen2/version: 8.1.1
