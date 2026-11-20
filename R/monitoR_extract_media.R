@@ -195,11 +195,28 @@ monitoR_extract_media <- function(
     )
   ]
 
+  # ----------------------------------------------------------
+  # No media found
+  # ----------------------------------------------------------
+
   if (length(media_files) == 0) {
 
-    stop(
-      "No supported media files were found in:\n",
-      raw_path
+    message("")
+    message("==========================================")
+    message("       monitoR - Media Extraction")
+    message("==========================================")
+    message("[SKIP] No supported media found in:")
+    message("       ", raw_path)
+    message("")
+    message(
+      "Supported formats: JPG, JPEG, PNG, AVI, MP4, MOV"
+    )
+    message("")
+
+    return(
+      invisible(
+        data.frame()
+      )
     )
   }
 
@@ -238,30 +255,37 @@ monitoR_extract_media <- function(
   message("==========================================")
   message("       monitoR - Media Extraction")
   message("==========================================")
+
   message(
     "RAW directory : ",
     raw_path
   )
+
   message(
     "Output        : ",
     frame_output
   )
+
   message(
     "Photos        : ",
     n_photo
   )
+
   message(
     "Videos        : ",
     n_video
   )
+
   message(
     "Total media   : ",
     length(media_files)
   )
+
   message(
     "Extraction FPS: ",
     fps
   )
+
   message(
     "Frame interval: ",
     round(
@@ -270,76 +294,285 @@ monitoR_extract_media <- function(
     ),
     " seconds"
   )
+
   message("")
 
 
   # ==========================================================
   # 8. EXTRACT SOURCE METADATA USING EXIFTOOL
   # ==========================================================
+  #
+  # IMPORTANT:
+  #
+  # Windows command lines can break file paths containing spaces.
+  # Therefore:
+  #
+  # 1. Files are processed in batches.
+  # 2. Each file path is wrapped using shQuote().
+  #
+  # ==========================================================
 
-  tmp_metadata <- tempfile(
-    fileext = ".csv"
+  message(
+    "[INFO] Extracting metadata using ExifTool..."
   )
 
-  exif_args <- c(
-    "-csv",
-    "-q",
-    "-q",
-    "-FileName",
-    "-Directory",
-    "-FilePath",
-    "-FileModifyDate",
-    "-CreateDate",
-    "-DateTimeOriginal",
-    "-Make",
-    "-Model",
-    "-CameraModelName",
-    "-Duration#",
-    "-VideoFrameRate#",
-    "-ImageWidth",
-    "-ImageHeight",
-    media_files
+  batch_size <- 50
+
+  file_batches <- split(
+    media_files,
+    ceiling(
+      seq_along(media_files) /
+        batch_size
+    )
   )
 
-  tryCatch(
+  metadata_list <- vector(
+    "list",
+    length(file_batches)
+  )
 
-    system2(
-      command = exiftool_path,
-      args = exif_args,
-      stdout = tmp_metadata,
-      stderr = TRUE
-    ),
 
-    error = function(e) {
+  # ----------------------------------------------------------
+  # Process ExifTool batches
+  # ----------------------------------------------------------
+
+  for (b in seq_along(file_batches)) {
+
+    batch_files <- file_batches[[b]]
+
+    message(
+      "       Batch ",
+      b,
+      "/",
+      length(file_batches),
+      " (",
+      length(batch_files),
+      " files)"
+    )
+
+    tmp_metadata <- tempfile(
+      fileext = ".csv"
+    )
+
+
+    # --------------------------------------------------------
+    # ExifTool arguments
+    # --------------------------------------------------------
+
+    exif_args <- c(
+      "-csv",
+      "-q",
+      "-q",
+      "-FileName",
+      "-Directory",
+      "-FilePath",
+      "-FileModifyDate",
+      "-CreateDate",
+      "-DateTimeOriginal",
+      "-Make",
+      "-Model",
+      "-CameraModelName",
+      "-Duration#",
+      "-VideoFrameRate#",
+      "-ImageWidth",
+      "-ImageHeight",
+
+      # IMPORTANT:
+      # Quote every file path because Windows paths may
+      # contain spaces.
+      shQuote(batch_files)
+    )
+
+
+    # --------------------------------------------------------
+    # Run ExifTool
+    # --------------------------------------------------------
+
+    exif_status <- tryCatch(
+
+      system2(
+        command = exiftool_path,
+        args = exif_args,
+        stdout = tmp_metadata,
+        stderr = TRUE
+      ),
+
+      error = function(e) {
+
+        stop(
+          "ExifTool failed in batch ",
+          b,
+          ":\n",
+          conditionMessage(e)
+        )
+      }
+    )
+
+
+    # --------------------------------------------------------
+    # Check output
+    # --------------------------------------------------------
+
+    if (!file.exists(tmp_metadata)) {
 
       stop(
-        "ExifTool failed:\n",
-        conditionMessage(e)
+        "ExifTool did not create metadata output ",
+        "for batch ",
+        b,
+        "."
       )
+    }
+
+
+    # --------------------------------------------------------
+    # Read batch metadata
+    # --------------------------------------------------------
+
+    batch_metadata <- read.csv(
+      tmp_metadata,
+      stringsAsFactors = FALSE,
+      check.names = FALSE
+    )
+
+
+    # --------------------------------------------------------
+    # Store batch
+    # --------------------------------------------------------
+
+    metadata_list[[b]] <-
+      batch_metadata
+
+    unlink(tmp_metadata)
+  }
+
+
+  # ==========================================================
+  # 9. STANDARDIZE EXIFTOOL BATCH COLUMNS
+  # ==========================================================
+
+  # Different batches may contain different metadata fields.
+  # Therefore, create the union of all columns first.
+
+  all_metadata_columns <- unique(
+    unlist(
+      lapply(
+        metadata_list,
+        names
+      )
+    )
+  )
+
+
+  # ----------------------------------------------------------
+  # Add missing columns to each batch
+  # ----------------------------------------------------------
+
+  metadata_list <- lapply(
+    metadata_list,
+    function(x) {
+
+      missing_columns <- setdiff(
+        all_metadata_columns,
+        names(x)
+      )
+
+      if (
+        length(missing_columns) > 0
+      ) {
+
+        for (col in missing_columns) {
+
+          x[[col]] <- NA_character_
+
+        }
+      }
+
+      # Reorder columns
+      x[
+        ,
+        all_metadata_columns,
+        drop = FALSE
+      ]
     }
   )
 
-  if (!file.exists(tmp_metadata)) {
 
-    stop(
-      "ExifTool did not create the metadata output."
-    )
-  }
+  # ----------------------------------------------------------
+  # Combine all batches
+  # ----------------------------------------------------------
 
-  source_metadata <- read.csv(
-    tmp_metadata,
-    stringsAsFactors = FALSE,
-    check.names = FALSE
+  source_metadata <- do.call(
+    rbind,
+    metadata_list
   )
 
-  unlink(tmp_metadata)
+  rownames(source_metadata) <- NULL
+
+
+  # ----------------------------------------------------------
+  # Standardize required ExifTool columns
+  # ----------------------------------------------------------
+
+  required_exif_columns <- c(
+    "SourceFile",
+    "FileName",
+    "Directory",
+    "FilePath",
+    "FileModifyDate",
+    "CreateDate",
+    "DateTimeOriginal",
+    "Make",
+    "Model",
+    "CameraModelName",
+    "Duration#",
+    "VideoFrameRate#",
+    "ImageWidth",
+    "ImageHeight"
+  )
+
+  missing_required <- setdiff(
+    required_exif_columns,
+    names(source_metadata)
+  )
+
+  if (
+    length(missing_required) > 0
+  ) {
+
+    for (col in missing_required) {
+
+      source_metadata[[col]] <-
+        NA_character_
+
+    }
+  }
+
+
+  # ----------------------------------------------------------
+  # Reorder core columns
+  # ----------------------------------------------------------
+
+  source_metadata <- source_metadata[
+    ,
+    required_exif_columns,
+    drop = FALSE
+  ]
+
+
+  message(
+    "[OK] ExifTool metadata extracted: ",
+    nrow(source_metadata),
+    " records"
+  )
 
 
   # ==========================================================
-  # 9. STANDARDIZE SOURCE FILE PATH
+  # 10. STANDARDIZE SOURCE FILE PATH
   # ==========================================================
 
-  if ("FilePath" %in% names(source_metadata)) {
+  if (
+    "FilePath" %in% names(source_metadata)
+  ) {
 
     source_metadata$source_file <-
       normalizePath(
@@ -350,10 +583,11 @@ monitoR_extract_media <- function(
 
   } else {
 
-    source_metadata$source_file <- file.path(
-      source_metadata$Directory,
-      source_metadata$FileName
-    )
+    source_metadata$source_file <-
+      file.path(
+        source_metadata$Directory,
+        source_metadata$FileName
+      )
 
     source_metadata$source_file <-
       normalizePath(
@@ -365,7 +599,7 @@ monitoR_extract_media <- function(
 
 
   # ==========================================================
-  # 10. DATETIME PARSER
+  # 11. DATETIME PARSER
   # ==========================================================
 
   parse_exif_datetime <- function(x) {
@@ -383,6 +617,7 @@ monitoR_extract_media <- function(
         )
       )
     }
+
 
     result <- tryCatch(
 
@@ -413,7 +648,7 @@ monitoR_extract_media <- function(
 
 
   # ==========================================================
-  # 11. PREPARE RESULT OBJECT
+  # 12. PREPARE RESULT OBJECT
   # ==========================================================
 
   all_frame_metadata <- vector(
@@ -427,7 +662,7 @@ monitoR_extract_media <- function(
 
 
   # ==========================================================
-  # 12. PROCESS EACH MEDIA FILE
+  # 13. PROCESS EACH MEDIA FILE
   # ==========================================================
 
   for (i in seq_along(media_files)) {
@@ -435,7 +670,9 @@ monitoR_extract_media <- function(
     source_file <- media_files[i]
 
     ext <- tolower(
-      tools::file_ext(source_file)
+      tools::file_ext(
+        source_file
+      )
     )
 
 
@@ -467,12 +704,16 @@ monitoR_extract_media <- function(
     # --------------------------------------------------------
 
     src <- source_metadata[
-      source_metadata$source_file == source_file,
+      source_metadata$source_file ==
+        source_file,
       ,
       drop = FALSE
     ]
 
-    if (nrow(src) == 0) {
+
+    if (
+      nrow(src) == 0
+    ) {
 
       warning(
         "Metadata not found for:\n",
@@ -480,14 +721,16 @@ monitoR_extract_media <- function(
       )
 
       src <- data.frame(
-        source_file = source_file,
-        stringsAsFactors = FALSE
+        source_file =
+          source_file,
+        stringsAsFactors =
+          FALSE
       )
     }
 
 
     # ========================================================
-    # 13. PROCESS PHOTO
+    # 14. PROCESS PHOTO
     # ========================================================
 
     if (
@@ -556,13 +799,15 @@ monitoR_extract_media <- function(
         tz = "Asia/Jakarta"
       )
 
-      datetime_source <- NA_character_
+      datetime_source <-
+        NA_character_
 
       date_fields <- c(
         "DateTimeOriginal",
         "CreateDate",
         "FileModifyDate"
       )
+
 
       for (field in date_fields) {
 
@@ -592,10 +837,43 @@ monitoR_extract_media <- function(
 
 
       # ------------------------------------------------------
+      # Image dimensions
+      # ------------------------------------------------------
+
+      image_width <- NA_real_
+      image_height <- NA_real_
+
+      if (
+        "ImageWidth" %in% names(src)
+      ) {
+
+        image_width <-
+          suppressWarnings(
+            as.numeric(
+              src$ImageWidth[1]
+            )
+          )
+      }
+
+      if (
+        "ImageHeight" %in% names(src)
+      ) {
+
+        image_height <-
+          suppressWarnings(
+            as.numeric(
+              src$ImageHeight[1]
+            )
+          )
+      }
+
+
+      # ------------------------------------------------------
       # Create frame ID
       # ------------------------------------------------------
 
-      result_index <- result_index + 1
+      result_index <-
+        result_index + 1
 
       frame_id <- sprintf(
         "FRAME_%07d",
@@ -617,7 +895,9 @@ monitoR_extract_media <- function(
             camera_id,
 
           frame_file =
-            basename(output_file),
+            basename(
+              output_file
+            ),
 
           frame_path =
             normalizePath(
@@ -660,36 +940,10 @@ monitoR_extract_media <- function(
             NA_real_,
 
           image_width =
-            if (
-              "ImageWidth" %in% names(src)
-            ) {
-
-              suppressWarnings(
-                as.numeric(
-                  src$ImageWidth[1]
-                )
-              )
-
-            } else {
-
-              NA_real_
-            },
+            image_width,
 
           image_height =
-            if (
-              "ImageHeight" %in% names(src)
-            ) {
-
-              suppressWarnings(
-                as.numeric(
-                  src$ImageHeight[1]
-                )
-              )
-
-            } else {
-
-              NA_real_
-            },
+            image_height,
 
           detection_type =
             NA_character_,
@@ -712,7 +966,8 @@ monitoR_extract_media <- function(
           bbox_height =
             NA_real_,
 
-          stringsAsFactors = FALSE
+          stringsAsFactors =
+            FALSE
         )
 
       next
@@ -720,7 +975,7 @@ monitoR_extract_media <- function(
 
 
     # ========================================================
-    # 14. PROCESS VIDEO
+    # 15. PROCESS VIDEO
     # ========================================================
 
     if (
@@ -737,7 +992,9 @@ monitoR_extract_media <- function(
       # ------------------------------------------------------
 
       file_size_mb <-
-        file.info(source_file)$size /
+        file.info(
+          source_file
+        )$size /
         1024^2
 
 
@@ -767,18 +1024,21 @@ monitoR_extract_media <- function(
 
       # ------------------------------------------------------
       # Video duration
+      #
+      # IMPORTANT:
+      # ExifTool field is Duration#
       # ------------------------------------------------------
 
       duration_sec <- NA_real_
 
       if (
-        "Duration" %in% names(src)
+        "Duration#" %in% names(src)
       ) {
 
         duration_sec <-
           suppressWarnings(
             as.numeric(
-              src$Duration[1]
+              src$`Duration#`[1]
             )
           )
       }
@@ -824,13 +1084,15 @@ monitoR_extract_media <- function(
           tz = "Asia/Jakarta"
         )
 
-      datetime_source <- NA_character_
+      datetime_source <-
+        NA_character_
 
       date_fields <- c(
         "FileModifyDate",
         "DateTimeOriginal",
         "CreateDate"
       )
+
 
       for (field in date_fields) {
 
@@ -909,7 +1171,7 @@ monitoR_extract_media <- function(
 
 
       # ======================================================
-      # 15. FFMPEG FRAME EXTRACTION
+      # 16. FFMPEG FRAME EXTRACTION
       # ======================================================
 
       ffmpeg_args <- c(
@@ -917,16 +1179,20 @@ monitoR_extract_media <- function(
         "-loglevel",
         "error",
         "-y",
+
         "-i",
-        source_file,
+        shQuote(source_file),
+
         "-vf",
         paste0(
           "fps=",
           fps
         ),
+
         "-q:v",
         "2",
-        frame_pattern
+
+        shQuote(frame_pattern)
       )
 
 
@@ -967,7 +1233,7 @@ monitoR_extract_media <- function(
 
 
       # ======================================================
-      # 16. FIND GENERATED FRAMES
+      # 17. FIND GENERATED FRAMES
       # ======================================================
 
       frames <- list.files(
@@ -980,9 +1246,12 @@ monitoR_extract_media <- function(
         full.names = TRUE
       )
 
-      frames <- sort(frames)
+      frames <- sort(
+        frames
+      )
 
-      n_frames <- length(frames)
+      n_frames <-
+        length(frames)
 
 
       if (
@@ -999,44 +1268,39 @@ monitoR_extract_media <- function(
 
 
       # ======================================================
-      # 17. CALCULATE FRAME DATETIME
+      # 18. CALCULATE FRAME DATETIME
       # ======================================================
 
-      # Extraction interval.
-      #
       # Example:
+      #
       # fps = 0.5
       # interval = 1 / 0.5 = 2 seconds
       #
-      # Therefore:
       # frame 1 = video_datetime + 0 sec
       # frame 2 = video_datetime + 2 sec
       # frame 3 = video_datetime + 4 sec
+      #
       # etc.
 
       frame_interval_sec <-
         1 / fps
 
-
-      # Sequential frame number
       frame_number <-
-        seq_len(n_frames)
+        seq_len(
+          n_frames
+        )
 
-
-      # Elapsed time from video start
       frame_time_sec <-
         (frame_number - 1) *
         frame_interval_sec
 
-
-      # Final estimated datetime
       frame_datetime <-
         video_datetime +
         frame_time_sec
 
 
       # ======================================================
-      # 18. FRAME ID
+      # 19. FRAME ID
       # ======================================================
 
       frame_ids <- sprintf(
@@ -1047,26 +1311,30 @@ monitoR_extract_media <- function(
 
 
       # ======================================================
-      # 19. SOURCE FPS
+      # 20. SOURCE FPS
       # ======================================================
+
+      # IMPORTANT:
+      # ExifTool field is VideoFrameRate#
 
       source_fps <- NA_real_
 
       if (
-        "VideoFrameRate" %in% names(src)
+        "VideoFrameRate#" %in%
+        names(src)
       ) {
 
         source_fps <-
           suppressWarnings(
             as.numeric(
-              src$VideoFrameRate[1]
+              src$`VideoFrameRate#`[1]
             )
           )
       }
 
 
       # ======================================================
-      # 20. IMAGE DIMENSIONS
+      # 21. IMAGE DIMENSIONS
       # ======================================================
 
       image_width <- NA_real_
@@ -1098,7 +1366,7 @@ monitoR_extract_media <- function(
 
 
       # ======================================================
-      # 21. CREATE FRAME METADATA
+      # 22. CREATE FRAME METADATA
       # ======================================================
 
       video_frame_metadata <- data.frame(
@@ -1113,7 +1381,9 @@ monitoR_extract_media <- function(
           ),
 
         frame_file =
-          basename(frames),
+          basename(
+            frames
+          ),
 
         frame_path =
           normalizePath(
@@ -1227,7 +1497,8 @@ monitoR_extract_media <- function(
             n_frames
           ),
 
-        stringsAsFactors = FALSE
+        stringsAsFactors =
+          FALSE
       )
 
 
@@ -1235,7 +1506,8 @@ monitoR_extract_media <- function(
       # Add video frames to result
       # ------------------------------------------------------
 
-      result_index <- result_index + 1
+      result_index <-
+        result_index + 1
 
       all_frame_metadata[[result_index]] <-
         video_frame_metadata
@@ -1250,7 +1522,7 @@ monitoR_extract_media <- function(
 
 
   # ==========================================================
-  # 22. REMOVE EMPTY RESULTS
+  # 23. REMOVE EMPTY RESULTS
   # ==========================================================
 
   all_frame_metadata <-
@@ -1274,7 +1546,7 @@ monitoR_extract_media <- function(
 
 
   # ==========================================================
-  # 23. COMBINE ALL METADATA
+  # 24. COMBINE FRAME METADATA
   # ==========================================================
 
   frame_metadata <-
@@ -1283,11 +1555,13 @@ monitoR_extract_media <- function(
       all_frame_metadata
     )
 
-  rownames(frame_metadata) <- NULL
+  rownames(
+    frame_metadata
+  ) <- NULL
 
 
   # ==========================================================
-  # 24. SAVE MASTER FRAME METADATA
+  # 25. SAVE MASTER FRAME METADATA
   # ==========================================================
 
   metadata_output <- file.path(
@@ -1304,7 +1578,7 @@ monitoR_extract_media <- function(
 
 
   # ==========================================================
-  # 25. SAVE SOURCE MEDIA METADATA
+  # 26. SAVE SOURCE MEDIA METADATA
   # ==========================================================
 
   source_metadata_output <- file.path(
@@ -1321,7 +1595,7 @@ monitoR_extract_media <- function(
 
 
   # ==========================================================
-  # 26. EXTRACTION RUN INFORMATION
+  # 27. EXTRACTION RUN INFORMATION
   # ==========================================================
 
   ended <- Sys.time()
@@ -1380,7 +1654,8 @@ monitoR_extract_media <- function(
         )
       ),
 
-    stringsAsFactors = FALSE
+    stringsAsFactors =
+      FALSE
   )
 
 
@@ -1395,7 +1670,7 @@ monitoR_extract_media <- function(
 
 
   # ==========================================================
-  # 27. SUMMARY
+  # 28. SUMMARY
   # ==========================================================
 
   n_photo_output <-
@@ -1479,7 +1754,7 @@ monitoR_extract_media <- function(
 
 
   # ==========================================================
-  # 28. RETURN
+  # 29. RETURN
   # ==========================================================
 
   invisible(

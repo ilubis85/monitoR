@@ -2,24 +2,29 @@
 % Please edit documentation in R/monitoR_dashboard.R
 \name{monitoR_dashboard}
 \alias{monitoR_dashboard}
-\title{Launch the monitoR species identification dashboard}
+\title{Launch monitoR species annotation dashboard}
 \usage{
 monitoR_dashboard(project)
 }
 \arguments{
-\item{project}{Path to a monitoR project directory.}
+\item{project}{Character. Path to a monitoR project.}
 }
 \value{
-A Shiny application object.
+A Shiny application.
 }
 \description{
-Launches a Shiny application for manual species identification
-of camera-trap images containing animal detections.
+Interactive Shiny dashboard for reviewing MegaDetector
+animal detections and assigning species-level information.
 }
 \details{
-The dashboard retains all records in the master metadata table,
-while displaying only records with animal detections.
+Species information is retrieved from the internal
+monitoR species reference table.
+}
+\examples{
+\dontrun{
+monitoR_dashboard(
+  project = "D:/2_Active_projects/Monitor_test"
+)
+}
 
-When one animal frame from a video is identified, the same species
-is assigned to all animal frames originating from that source video.
 }

@@ -1,52 +1,65 @@
-common_name,scientific_name
-,
-Tiger,Panthera tigris
-Clouded Leopard,Neofelis diardi
-Leopard Cat,Prionailurus bengalensis
-Golden Cat,Catopuma temminckii
-Marbled Cat,Pardofelis marmorata
-Flat-headed Cat,Prionailurus planiceps
-Sun Bear,Helarctos malayanus
-Malayan Tapir,Tapirus indicus
-Wild Boar,Sus scrofa
-Bearded Pig,Sus barbatus
-Sambar Deer,Rusa unicolor
-Muntjac,Muntiacus muntjak
-Mouse Deer,Tragulus kanchil
-Serow,Capricornis sumatraensis
-Asian Elephant,Elephas maximus
-Malayan Porcupine,Hystrix brachyura
-Brush-tailed Porcupine,Atherurus macrourus
-Long-tailed Macaque,Macaca fascicularis
-Pig-tailed Macaque,Macaca nemestrina
-Silvered Leaf Monkey,Trachypithecus cristatus
-Banded Langur,Presbytis femoralis
-White-handed Gibbon,Hylobates lar
-Siamang,Symphalangus syndactylus
-Otter Civet,Cynogale bennettii
-Malay Civet,Viverra tangalunga
-Common Palm Civet,Paradoxurus hermaphroditus
-Masked Palm Civet,Paguma larvata
-Binturong,Arctictis binturong
-Small-clawed Otter,Aonyx cinereus
-Smooth-coated Otter,Lutrogale perspicillata
-Yellow-throated Marten,Martes flavigula
-Moonrat,Echinosorex gymnurus
-Short-tailed Mongoose,Urva brachyurus
-Red Junglefowl,Gallus gallus
-Crestless Fireback,Lophura erythrophthalma
-Squirrel spp.,Sciuridae spp.
-Forest Rat spp.,Muridae spp.
-Banded Civet,Hemigalus derbyanus
-East Sumatran Banded Langur,Presbytis percura
-Bushy-crested Hornbill,Anorrhinus galeritus
-Pangolin,Manis javanica
-Malay Weasel,Mustela nudipes
-Prevost's Squirrel,Callosciurus prevostii
-Large Treeshrew,Tupaia tana
-Plantation Squirrel,Callosciurus notatus
-Bat spp.,Chiroptera spp.
-Bird,Aves spp.
-Human,Homo sapiens
-Unknown,Unknown
-Blank,Blank
+﻿common_name,scientific_name,IUCN_2025,CITES_2025,P106_2018,common_name_status,IUCN_original,CITES_original,P106_original,IUCN_check,CITES_check,P106_check,Verification_basis,Verification_notes
+Tiger,Panthera tigris,Endangered (EN),Appendix I,Dilindungi,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Clouded Leopard,Neofelis diardi,Vulnerable (VU),Appendix I,Dilindungi,Sunda Clouded Leopard,Vulnerable (VU),Appendix I,Ya,Sama,Sama,Sama,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Leopard Cat,Prionailurus bengalensis,Least Concern (LC),Appendix II,Dilindungi,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,"CITES Appendix I only for populations of Bangladesh, India and Thailand; other populations, including Indonesia, are Appendix II."
+Golden Cat,Catopuma temminckii,Vulnerable (VU),Appendix I,Dilindungi,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,IUCN status changed from NT to VU in Red List 2025-1.
+Marbled Cat,Pardofelis marmorata,Near Threatened (NT),Appendix I,Dilindungi,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,"IUCN latest global assessment remains NT (assessment 2015; published 2016), not VU."
+Flat-headed Cat,Prionailurus planiceps,Endangered (EN),Appendix I,Dilindungi,Flat-headed Cat,Endangered (EN),Appendix I,Ya,Sama,Sama,Sama,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Sun Bear,Helarctos malayanus,Vulnerable (VU),Appendix I,Dilindungi,Sun Bear,Vulnerable (VU),Appendix I,Ya,Sama,Sama,Sama,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Malayan Tapir,Tapirus indicus,Endangered (EN),Appendix I,Dilindungi,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Wild Boar,Sus scrofa,Least Concern (LC),Tidak terdaftar,Tidak dilindungi,Wild Boar,Least Concern (LC),Tidak,Tidak,Sama,Perlu diperbaiki,Sama,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,Not listed in P.106/2018.
+Bearded Pig,Sus barbatus,Vulnerable (VU),Tidak terdaftar,Tidak dilindungi,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Sambar Deer,Rusa unicolor,Vulnerable (VU),Tidak terdaftar,Dilindungi,Sambar Deer,Vulnerable (VU),Tidak,Ya,Sama,Perlu diperbaiki,Sama,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,Listed in P.106/2018.
+Muntjac,Muntiacus muntjak,Least Concern (LC),Tidak terdaftar,Dilindungi,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Mouse Deer,Tragulus kanchil,Least Concern (LC),Tidak terdaftar,Dilindungi,Mouse Deer,Least Concern (LC),Tidak terdaftar,Tidak,Sama,Sama,Perlu diperiksa,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,Listed in P.106/2018.
+Serow,Capricornis sumatraensis,Vulnerable (VU),Appendix I,Dilindungi,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Asian Elephant,Elephas maximus,Vulnerable (VU),Appendix I,Dilindungi,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Malayan Porcupine,Hystrix brachyura,Least Concern (LC),Tidak terdaftar,Tidak dilindungi,Malayan Porcupine,Least Concern (LC),Tidak,Tidak,Sama,Perlu diperbaiki,Sama,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Brush-tailed Porcupine,Atherurus macrourus,Least Concern (LC),Tidak terdaftar,Tidak dilindungi,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Long-tailed Macaque,Macaca fascicularis,Endangered (EN),Appendix II,Tidak dilindungi,Long-tailed Macaque,Endangered (EN),Appendix II,Ya,Sama,Sama,Perlu diperiksa,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,Not listed in P.106/2018; CITES Appendix II.
+Pig-tailed Macaque,Macaca nemestrina,Endangered (EN),Appendix II,Tidak dilindungi,Pig-tailed Macaque,Endangered (EN),Appendix II,Ya,Sama,Sama,Perlu diperiksa,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,Not listed in P.106/2018; CITES Appendix II.
+Silvered Leaf Monkey,Trachypithecus cristatus,Vulnerable (VU),Appendix II,Dilindungi,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Banded Langur,Presbytis femoralis,Critically Endangered (CR),Appendix II,Tidak tercantum eksplisit*,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,Current taxon name is not explicitly listed in P.106/2018; P.106 lists Presbytis melalophos. Legal/taxonomic scope should be confirmed before use in a compliance document.
+White-handed Gibbon,Hylobates lar,Endangered (EN),Appendix I,Dilindungi,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Siamang,Symphalangus syndactylus,Endangered (EN),Appendix I,Dilindungi,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Otter Civet,Cynogale bennettii,Endangered (EN),Appendix II,Dilindungi,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Malay Civet,Viverra tangalunga,Least Concern (LC),Tidak terdaftar,Tidak dilindungi,Malay Civet,Least Concern (LC),Appendix III (Malaysia),Tidak,Sama,Perlu diperbaiki,Sama,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Common Palm Civet,Paradoxurus hermaphroditus,Least Concern (LC),Appendix III (India),Tidak dilindungi,Common Palm Civet,Least Concern (LC),Appendix III (India),Tidak,Sama,Sama,Sama,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Masked Palm Civet,Paguma larvata,Least Concern (LC),Appendix III (India),Tidak dilindungi,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Binturong,Arctictis binturong,Vulnerable (VU),Appendix III (India),Dilindungi,Binturong,Vulnerable (VU),Appendix III (India),Ya,Sama,Sama,Sama,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Small-clawed Otter,Aonyx cinereus,Vulnerable (VU),Appendix I,Dilindungi,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Smooth-coated Otter,Lutrogale perspicillata,Vulnerable (VU),Appendix I,Dilindungi,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Yellow-throated Marten,Martes flavigula,Least Concern (LC),Appendix III (India),Tidak dilindungi,Yellow-throated Marten,Least Concern (LC),Appendix III (India),Tidak,Sama,Sama,Sama,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Moonrat,Echinosorex gymnurus,Least Concern (LC),Tidak terdaftar,Tidak dilindungi,Moonrat,Least Concern (LC),Tidak,Tidak,Sama,Perlu diperbaiki,Sama,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Short-tailed Mongoose,Urva brachyurus,Least Concern (LC),Tidak terdaftar,Tidak dilindungi,Short-tailed Mongoose,Least Concern (LC),Tidak,Tidak,Sama,Perlu diperbaiki,Sama,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Red Junglefowl,Gallus gallus,Least Concern (LC),Tidak terdaftar,Tidak dilindungi,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Crestless Fireback,Lophura erythrophthalma,Critically Endangered (CR),Appendix III (Malaysia),Tidak dilindungi,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,"CITES Appendix III, listed by Malaysia; not Appendix I/II."
+Squirrel spp.,Sciuridae spp.,N/A (higher taxon),Tidak dapat ditentukan,,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,Higher taxon; conservation status cannot be assigned without species-level identification.
+Forest Rat spp.,Muridae spp.,N/A (higher taxon),Tidak dapat ditentukan,,Forest Rat spp.,Beragam (umumnya LC/NE),Tidak,Tidak,Perlu diperbaiki,Perlu diperbaiki,Perlu diperiksa,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,Higher taxon; conservation status cannot be assigned without species-level identification.
+Banded Civet,Hemigalus derbyanus,Near Threatened (NT),Appendix II,Tidak dilindungi,Banded Civet,Near Threatened (NT),Appendix II,Ya,Sama,Sama,Perlu diperiksa,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+East Sumatran Banded Langur,Presbytis percura,Critically Endangered (CR),Appendix II,Tidak tercantum eksplisit*,East Sumatran Banded Langur,Critically Endangered (CR),Appendix I,Ya,Sama,Perlu diperbaiki,Perlu diperiksa,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,Current taxon name is not explicitly listed in P.106/2018; P.106 lists Presbytis melalophos. Legal/taxonomic scope should be confirmed before use in a compliance document.
+Bushy-crested Hornbill,Anorrhinus galeritus,Near Threatened (NT),Appendix II,Dilindungi,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Pangolin,Manis javanica,Critically Endangered (CR),Appendix I,Dilindungi,Sunda Pangolin,Critically Endangered (CR),Appendix I,Ya,Sama,Sama,Sama,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Malay Weasel,Mustela nudipes,Least Concern (LC),Tidak terdaftar,Tidak dilindungi,Malay Weasel,Least Concern (LC),Tidak,Tidak,Sama,Perlu diperbaiki,Sama,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Prevost's Squirrel,Callosciurus prevostii,Least Concern (LC),Tidak terdaftar,Tidak dilindungi,Prevost's Squirrel,Least Concern (LC),Tidak,Tidak,Sama,Perlu diperbaiki,Sama,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Large Treeshrew,Tupaia tana,Least Concern (LC),Appendix II,Tidak dilindungi,Large Treeshrew,Least Concern (LC),Tidak,Tidak,Sama,Perlu diperbaiki,Sama,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Plantation Squirrel,Callosciurus notatus,Least Concern (LC),Tidak terdaftar,Tidak dilindungi,Plantation Squirrel,Least Concern (LC),Tidak,Tidak,Sama,Perlu diperbaiki,Sama,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,
+Bat spp.,Chiroptera spp.,N/A (higher taxon),Tidak dapat ditentukan,,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,Higher taxon; conservation status cannot be assigned without species-level identification.
+Bird,Aves spp.,N/A (higher taxon),Tidak dapat ditentukan,,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,IUCN Red List 2025; CITES Appendices in force during 2025; Permen LHK P.106/2018,Higher taxon; conservation status cannot be assigned without species-level identification.
+Human,Homo sapiens,,,,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Not a wildlife taxon / no conservation status assigned,
+Unknown,Unknown,,,,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Not a wildlife taxon / no conservation status assigned,
+Blank,Blank,,,,,,,,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Tidak ada data sebelumnya,Not a wildlife taxon / no conservation status assigned,
+Small-toothed Palm Civet,Arctogalidia trivirgata,Least Concern (LC),Tidak terdaftar,Tidak dilindungi,Added from uploaded species index,,,,Spesies baru dari index,Spesies baru dari index,Spesies baru dari index,IUCN Red List; CITES Appendices in force during 2025; Permen LHK P.106/2018; official KSDAE protected-fauna list,Ditambahkan dari index gambar. Nama pada gambar terbaca 'Arctogale trivirgata'; distandardisasi menjadi Arctogalidia trivirgata.
+Sumatran Hog Badger,Arctonyx hoevenii,Least Concern (LC),Tidak terdaftar,Tidak dilindungi,Added from uploaded species index,,,,Spesies baru dari index,Spesies baru dari index,Spesies baru dari index,IUCN Red List; CITES Appendices in force during 2025; Permen LHK P.106/2018; official KSDAE protected-fauna list,"Ditambahkan dari index gambar. P.106/2018/KSDAE mencantumkan Arctonyx collaris, bukan A. hoevenii."
+Dhole,Cuon alpinus,Endangered (EN),Appendix II,Dilindungi,Added from uploaded species index,,,,Spesies baru dari index,Spesies baru dari index,Spesies baru dari index,IUCN Red List; CITES Appendices in force during 2025; Permen LHK P.106/2018; official KSDAE protected-fauna list,Ditambahkan dari index gambar. IUCN EN; CITES Appendix II; tercantum dalam daftar fauna dilindungi KSDAE.
+Sumatran Rhinoceros,Dicerorhinus sumatrensis,Critically Endangered (CR),Appendix I,Dilindungi,Added from uploaded species index,,,,Spesies baru dari index,Spesies baru dari index,Spesies baru dari index,IUCN Red List; CITES Appendices in force during 2025; Permen LHK P.106/2018; official KSDAE protected-fauna list,Ditambahkan dari index gambar. IUCN CR; CITES Appendix I; tercantum sebagai fauna dilindungi.
+Short-tailed Mongoose,Herpestes brachyurus,Least Concern (LC),Tidak terdaftar,Tidak dilindungi,Added from uploaded species index,,,,Spesies baru dari index,Spesies baru dari index,Spesies baru dari index,IUCN Red List; CITES Appendices in force during 2025; Permen LHK P.106/2018; official KSDAE protected-fauna list,Ditambahkan dari index gambar. Nama ini juga diperlakukan sebagai Urva brachyura dalam taksonomi modern. Indonesia merupakan populasi non-CITES.
+Collared Mongoose,Herpestes semitorquatus,Data Deficient (DD),Tidak terdaftar,Tidak dilindungi,Added from uploaded species index,,,,Spesies baru dari index,Spesies baru dari index,Spesies baru dari index,IUCN Red List; CITES Appendices in force during 2025; Permen LHK P.106/2018; official KSDAE protected-fauna list,Ditambahkan dari index gambar. Status IUCN DD; tidak tercantum dalam daftar fauna dilindungi KSDAE.
+Indonesian Mountain Weasel,Mustela lutreolina,Least Concern (LC),Tidak terdaftar,Tidak dilindungi,Added from uploaded species index,,,,Spesies baru dari index,Spesies baru dari index,Spesies baru dari index,IUCN Red List; CITES Appendices in force during 2025; Permen LHK P.106/2018; official KSDAE protected-fauna list,Ditambahkan dari index gambar. IUCN terbaru yang tersedia adalah LC; tidak tercantum dalam daftar fauna dilindungi KSDAE.
+Sunda Stink-badger,Mydaus javanensis,Least Concern (LC),Tidak terdaftar,Tidak dilindungi,Added from uploaded species index,,,,Spesies baru dari index,Spesies baru dari index,Spesies baru dari index,IUCN Red List; CITES Appendices in force during 2025; Permen LHK P.106/2018; official KSDAE protected-fauna list,Ditambahkan dari index gambar. IUCN LC; tidak tercantum dalam daftar fauna dilindungi KSDAE.
+Sumatran Striped Rabbit,Nesolagus netscheri,Critically Endangered (CR),Tidak terdaftar,Dilindungi,Added from uploaded species index,,,,Spesies baru dari index,Spesies baru dari index,Spesies baru dari index,IUCN Red List; CITES Appendices in force during 2025; Permen LHK P.106/2018; official KSDAE protected-fauna list,Ditambahkan dari index gambar. CITES menghapus N. netscheri dari Appendix II pada 1987; KSDAE saat ini mencantumkannya sebagai fauna dilindungi. Status CR mengikuti rujukan IUCN historis; Mammal Diversity Database saat ini menampilkan Not Evaluated.
+Sumatran Orangutan,Pongo abelii,Critically Endangered (CR),Appendix I,Dilindungi,Added from uploaded species index,,,,Spesies baru dari index,Spesies baru dari index,Spesies baru dari index,IUCN Red List; CITES Appendices in force during 2025; Permen LHK P.106/2018; official KSDAE protected-fauna list,Ditambahkan dari index gambar. IUCN assessment terbaru yang tersedia pada Red List 2025 adalah CR; CITES Appendix I; fauna dilindungi.
+Bicoloured Banded Langur,Presbytis bicolor,Data Deficient (DD),Appendix II,Tidak dilindungi,Added from uploaded species index,,,,Spesies baru dari index,Spesies baru dari index,Spesies baru dari index,IUCN Red List; CITES Appendices in force during 2025; Permen LHK P.106/2018; official KSDAE protected-fauna list,Ditambahkan dari index gambar. IUCN/Asian Primate assessment: DD (2021); CITES Appendix II; tidak tercantum dalam daftar fauna dilindungi KSDAE.
+Banded Linsang,Prionodon linsang,Least Concern (LC),Appendix II,Dilindungi,Added from uploaded species index,,,,Spesies baru dari index,Spesies baru dari index,Spesies baru dari index,IUCN Red List; CITES Appendices in force during 2025; Permen LHK P.106/2018; official KSDAE protected-fauna list,Ditambahkan dari index gambar. IUCN LC; CITES Appendix II; tercantum dalam daftar fauna dilindungi KSDAE.
+Greater Oriental Chevrotain,Tragulus napu,Least Concern (LC),Tidak terdaftar,Dilindungi,Added from uploaded species index,,,,Spesies baru dari index,Spesies baru dari index,Spesies baru dari index,IUCN Red List; CITES Appendices in force during 2025; Permen LHK P.106/2018; official KSDAE protected-fauna list,Ditambahkan dari index gambar. IUCN terbaru yang tersedia adalah LC; tercantum dalam daftar fauna dilindungi KSDAE.
+Long-tailed Porcupine,Trichys fasciculata,Least Concern (LC),Tidak terdaftar,Tidak dilindungi,Added from uploaded species index,,,,Spesies baru dari index,Spesies baru dari index,Spesies baru dari index,IUCN Red List; CITES Appendices in force during 2025; Permen LHK P.106/2018; official KSDAE protected-fauna list,Ditambahkan dari index gambar. IUCN LC; CITES tidak terdaftar; tidak tercantum dalam daftar fauna dilindungi KSDAE.

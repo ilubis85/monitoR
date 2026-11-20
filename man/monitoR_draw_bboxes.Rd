@@ -2,21 +2,38 @@
 % Please edit documentation in R/monitoR_draw_bboxes.R
 \name{monitoR_draw_bboxes}
 \alias{monitoR_draw_bboxes}
-\title{Draw MegaDetector bounding boxes on an image}
+\title{Draw MegaDetector bounding boxes on camera-trap images}
 \usage{
-monitoR_draw_bboxes(image_path, output_path, detections)
+monitoR_draw_bboxes(
+  project,
+  threshold = 0.1,
+  overwrite = FALSE,
+  label = TRUE,
+  line_width = 3,
+  font_size = 18
+)
 }
 \arguments{
-\item{image_path}{Character. Input image.}
+\item{project}{Character. Path to a monitoR project.}
 
-\item{output_path}{Character. Output image.}
+\item{threshold}{Numeric. Minimum MegaDetector confidence
+for a detection to be drawn.}
 
-\item{detections}{List of MegaDetector detections.}
+\item{overwrite}{Logical. Overwrite existing annotated images?}
+
+\item{label}{Logical. Draw detection category and confidence?}
+
+\item{line_width}{Numeric. Bounding box line width.}
+
+\item{font_size}{Numeric. Label font size.}
 }
 \value{
-Invisibly returns output path.
+Invisibly returns a data.frame containing annotation results.
 }
 \description{
-Draw MegaDetector bounding boxes on an image
+Reads MegaDetector detection metadata produced by
+monitoR_megadetector() and creates annotated images.
 }
-\keyword{internal}
+\details{
+Original images are never modified.
+}

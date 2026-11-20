@@ -12,7 +12,7 @@ Description:
     Tools for camera-trap data management, video processing,
     AI-assisted detection, species annotation, independent-event
     generation, and preparation of camera-trap datasets for
-    ecological analysis.
+    ecological analysis, etc.
 License: GPL-3
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)

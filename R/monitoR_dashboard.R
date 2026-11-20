@@ -1,35 +1,76 @@
-#' Launch the monitoR species identification dashboard
+# ============================================================
+# monitoR_dashboard.R
+# ============================================================
+
+#' Launch monitoR species annotation dashboard
 #'
-#' Launches a Shiny application for manual species identification
-#' of camera-trap images containing animal detections.
+#' Interactive Shiny dashboard for reviewing MegaDetector
+#' animal detections and assigning species-level information.
 #'
-#' The dashboard retains all records in the master metadata table,
-#' while displaying only records with animal detections.
+#' Species information is retrieved from the internal
+#' monitoR species reference table.
 #'
-#' When one animal frame from a video is identified, the same species
-#' is assigned to all animal frames originating from that source video.
+#' @param project Character. Path to a monitoR project.
 #'
-#' @param project Path to a monitoR project directory.
-#'
-#' @return A Shiny application object.
+#' @return A Shiny application.
 #'
 #' @export
+#'
+#' @importFrom shiny fluidPage fluidRow column mainPanel
+#' @importFrom shiny titlePanel h4 h5 hr
+#' @importFrom shiny textOutput tableOutput imageOutput
+#' @importFrom shiny selectInput sliderInput actionButton
+#' @importFrom shiny renderImage renderText renderTable
+#' @importFrom shiny observe observeEvent reactiveValues reactive
+#' @importFrom shiny showNotification req
+#' @importFrom shiny shinyApp
+#' @importFrom magick image_read image_modulate image_write
+#'
+#' @examples
+#' \dontrun{
+#' monitoR_dashboard(
+#'   project = "D:/2_Active_projects/Monitor_test"
+#' )
+#' }
+#'
+#' @export
+
 monitoR_dashboard <- function(project) {
 
-  # ------------------------------------------------------------
-  # 1. Validate project
-  # ------------------------------------------------------------
+  # ==========================================================
+  # 1. Check required packages
+  # ==========================================================
 
-  if (
-    missing(project) ||
-    length(project) != 1 ||
-    is.na(project) ||
-    !nzchar(project)
-  ) {
-    stop(
-      "`project` must be a valid project directory."
+  required_packages <- c(
+    "shiny",
+    "magick"
+  )
+
+  missing_packages <- required_packages[
+    !vapply(
+      required_packages,
+      requireNamespace,
+      quietly = TRUE,
+      FUN.VALUE = logical(1)
     )
+  ]
+
+  if (length(missing_packages) > 0) {
+
+    stop(
+      "The following packages are required:\n",
+      paste(
+        missing_packages,
+        collapse = ", "
+      ),
+      "\n\nPlease install them first."
+    )
+
   }
+
+  # ==========================================================
+  # 2. Check project
+  # ==========================================================
 
   project <- normalizePath(
     project,
@@ -38,57 +79,43 @@ monitoR_dashboard <- function(project) {
   )
 
   if (!dir.exists(project)) {
+
     stop(
       "Project directory does not exist:\n",
       project
     )
+
   }
 
-
-  # ------------------------------------------------------------
-  # 2. Read project configuration
-  # ------------------------------------------------------------
+  # ==========================================================
+  # 3. Read monitoR project configuration
+  # ==========================================================
 
   config <- monitoR_config(project)
 
+  # ==========================================================
+  # 4. Metadata file
+  # ==========================================================
+
   metadata_file <- file.path(
-    config$metadata_path,
+    project,
+    "metadata",
     "frame_metadata_updated.csv"
   )
 
   if (!file.exists(metadata_file)) {
+
     stop(
-      "File `frame_metadata_updated.csv` was not found:\n",
+      "frame_metadata_updated.csv was not found:\n",
       metadata_file,
       "\n\nPlease run monitoR_megadetector() first."
     )
+
   }
 
-
-  # ------------------------------------------------------------
-  # 3. Read species reference
-  # ------------------------------------------------------------
-
-  species_table <- monitoR_species()
-
-  if (
-    !all(
-      c(
-        "common_name",
-        "scientific_name"
-      ) %in% names(species_table)
-    )
-  ) {
-    stop(
-      "Species reference table must contain ",
-      "`common_name` and `scientific_name` columns."
-    )
-  }
-
-
-  # ------------------------------------------------------------
-  # 4. Read metadata
-  # ------------------------------------------------------------
+  # ==========================================================
+  # 5. Read metadata
+  # ==========================================================
 
   meta <- read.csv(
     metadata_file,
@@ -96,17 +123,158 @@ monitoR_dashboard <- function(project) {
     check.names = FALSE
   )
 
+  if (nrow(meta) == 0) {
 
-  # ------------------------------------------------------------
-  # 5. Check required columns
-  # ------------------------------------------------------------
+    stop(
+      "frame_metadata_updated.csv contains no records."
+    )
+
+  }
+
+  # ==========================================================
+  # 6. Helper functions
+  # ==========================================================
+
+  # ----------------------------------------------------------
+  # Convert different TRUE/FALSE representations to logical
+  # ----------------------------------------------------------
+
+  to_logical <- function(x) {
+
+    if (is.logical(x)) {
+      return(x)
+    }
+
+    x <- tolower(
+      trimws(
+        as.character(x)
+      )
+    )
+
+    result <- rep(FALSE, length(x))
+
+    result[
+      x %in% c(
+        "true",
+        "t",
+        "1",
+        "yes",
+        "y"
+      )
+    ] <- TRUE
+
+    result[
+      x %in% c(
+        "false",
+        "f",
+        "0",
+        "no",
+        "n"
+      )
+    ] <- FALSE
+
+    result[
+      is.na(x) |
+        x == ""
+    ] <- FALSE
+
+    result
+
+  }
+
+
+  # ----------------------------------------------------------
+  # Safe text extraction
+  # ----------------------------------------------------------
+
+  safe_text <- function(
+    x,
+    default = "-"
+  ) {
+
+    if (
+      length(x) == 0 ||
+      is.null(x)
+    ) {
+
+      return(default)
+
+    }
+
+    x <- as.character(
+      x[1]
+    )
+
+    if (
+      is.na(x) ||
+      trimws(x) == ""
+    ) {
+
+      return(default)
+
+    }
+
+    x
+
+  }
+
+
+  # ----------------------------------------------------------
+  # Get value from a record
+  # ----------------------------------------------------------
+
+  get_value <- function(
+    x,
+    column,
+    default = NA_character_
+  ) {
+
+    if (
+      !column %in% names(x)
+    ) {
+
+      return(default)
+
+    }
+
+    value <- x[[column]]
+
+    if (
+      length(value) == 0 ||
+      is.na(value[1])
+    ) {
+
+      return(default)
+
+    }
+
+    as.character(
+      value[1]
+    )
+
+  }
+
+  # ==========================================================
+  # 7. Required metadata columns
+  # ==========================================================
+
+  # IMPORTANT:
+  #
+  # Do NOT require has_animal here.
+  #
+  # Current MegaDetector metadata uses:
+  #   animal_detected
+  #
+  # Older metadata may use:
+  #   has_animal
+  #
+  # Therefore both are supported.
 
   required_columns <- c(
     "frame_id",
     "frame_path",
     "camera_id",
     "datetime",
-    "has_animal",
     "source_file"
   )
 
@@ -116,6 +284,7 @@ monitoR_dashboard <- function(project) {
   )
 
   if (length(missing_columns) > 0) {
+
     stop(
       "The following required columns are missing:\n",
       paste(
@@ -123,614 +292,1170 @@ monitoR_dashboard <- function(project) {
         collapse = ", "
       )
     )
+
   }
 
+  # ==========================================================
+  # 8. Standardize animal detection information
+  # ==========================================================
 
-  # ------------------------------------------------------------
-  # 6. Create species columns if necessary
-  # ------------------------------------------------------------
+  # ----------------------------------------------------------
+  # animal_detected
+  # ----------------------------------------------------------
 
-  if (!"species" %in% names(meta)) {
-    meta$species <- ""
-  }
+  if (
+    !"animal_detected" %in% names(meta)
+  ) {
 
-  if (!"scientific_name" %in% names(meta)) {
-    meta$scientific_name <- ""
-  }
+    if (
+      "has_animal" %in% names(meta)
+    ) {
 
-
-  # ------------------------------------------------------------
-  # 7. Identify animal records
-  # ------------------------------------------------------------
-
-  has_animal <- tolower(
-    trimws(
-      as.character(
-        meta$has_animal
-      )
-    )
-  )
-
-  animal_idx <- which(
-    !is.na(has_animal) &
-      has_animal == "true"
-  )
-
-  if (length(animal_idx) == 0) {
-    stop(
-      "No frames with animal detections were found."
-    )
-  }
-
-
-  # ------------------------------------------------------------
-  # 8. User interface
-  # ------------------------------------------------------------
-
-  ui <- shiny::fluidPage(
-
-    shiny::titlePanel(
-      "monitoR - Species Identification"
-    ),
-
-    shiny::fluidRow(
-
-      # Image panel
-      shiny::column(
-        width = 9,
-
-        shiny::wellPanel(
-
-          shiny::imageOutput(
-            "photo",
-            height = "800px"
-          )
-
+      meta$animal_detected <-
+        to_logical(
+          meta$has_animal
         )
-      ),
 
-      # Information panel
-      shiny::column(
-        width = 3,
+    } else if (
+      "n_animal" %in% names(meta)
+    ) {
 
-        shiny::wellPanel(
-
-          shiny::h4(
-            "Record Information"
-          ),
-
-          shiny::verbatimTextOutput(
-            "info"
-          ),
-
-          shiny::hr(),
-
-          shiny::h4(
-            "Species Identification"
-          ),
-
-          shiny::selectInput(
-            inputId = "species",
-            label = "Species",
-            choices = c(
-              "Select species..." = "",
-              species_table$common_name
-            ),
-            selected = "",
-            width = "100%"
-          ),
-
-          shiny::br(),
-
-          # Select brightness
-          shiny::sliderInput(
-            inputId = "brightness",
-            label = "Brightness",
-            min = 50,
-            max = 200,
-            value = 100,
-            step = 5,
-            width = "100%"
-          ),
-
-          shiny::fluidRow(
-
-            shiny::column(
-              width = 6,
-
-              shiny::actionButton(
-                inputId = "previous",
-                label = "Previous",
-                width = "100%"
-              )
-            ),
-
-            shiny::column(
-              width = 6,
-
-              shiny::actionButton(
-                inputId = "save_next",
-                label = "Save & Next",
-                class = "btn-primary",
-                width = "100%"
-              )
-            )
-
-          ),
-
-          shiny::hr(),
-
-          shiny::h4(
-            "Progress"
-          ),
-
-          shiny::textOutput(
-            "progress"
-          ),
-
-          shiny::hr(),
-
-          shiny::h4(
-            "Current Video"
-          ),
-
-          shiny::textOutput(
-            "video_info"
+      meta$animal_detected <-
+        suppressWarnings(
+          as.numeric(
+            meta$n_animal
           )
+        ) > 0
 
+      meta$animal_detected[
+        is.na(
+          meta$animal_detected
         )
-      )
-
-    )
-  )
-
-
-  # ============================================================
-  # SERVER
-  # ============================================================
-
-  server <- function(input, output, session) {
-
-    # ----------------------------------------------------------
-    # Reactive values
-    # ----------------------------------------------------------
-
-    rv <- shiny::reactiveValues()
-
-    # Keep COMPLETE metadata
-    rv$meta <- meta
-
-    # Index of animal records only
-    rv$animal_idx <- animal_idx
-
-
-    # ----------------------------------------------------------
-    # Start at first unidentified animal
-    # ----------------------------------------------------------
-
-    unidentified <- animal_idx[
-      is.na(
-        meta$species[
-          animal_idx
-        ]
-      ) |
-        trimws(
-          as.character(
-            meta$species[
-              animal_idx
-            ]
-          )
-        ) == ""
-    ]
-
-    if (length(unidentified) > 0) {
-
-      rv$animal_position <- match(
-        unidentified[1],
-        animal_idx
-      )
+      ] <- FALSE
 
     } else {
 
-      rv$animal_position <- 1
+      stop(
+        "No animal-detection column was found.\n\n",
+        "Expected one of:\n",
+        "  animal_detected\n",
+        "  has_animal\n",
+        "  n_animal"
+      )
 
     }
 
+  } else {
 
-    # ----------------------------------------------------------
-    # Current row
-    # ----------------------------------------------------------
-
-    current_row <- shiny::reactive({
-
-      rv$animal_idx[
-        rv$animal_position
-      ]
-
-    })
-
-
-    # ----------------------------------------------------------
-    # Display image
-    # ----------------------------------------------------------
-
-    output$photo <- shiny::renderImage({
-
-      row <- current_row()
-
-      shiny::req(row)
-
-      camera_id <- as.character(
-        rv$meta$camera_id[row]
+    meta$animal_detected <-
+      to_logical(
+        meta$animal_detected
       )
 
-      frame_path <- as.character(
-        rv$meta$frame_path[row]
+  }
+
+  # ----------------------------------------------------------
+  # Backward compatibility
+  # ----------------------------------------------------------
+
+  if (
+    !"has_animal" %in% names(meta)
+  ) {
+
+    meta$has_animal <-
+      ifelse(
+        meta$animal_detected,
+        "true",
+        "false"
       )
 
-      image_file <- file.path(
-        config$animal_output,
-        camera_id,
-        basename(frame_path)
-      )
+  }
 
-      if (
-        is.na(image_file) ||
-        !nzchar(image_file) ||
-        !file.exists(image_file)
-      ) {
+  # ==========================================================
+  # 9. Standardize other MegaDetector columns
+  # ==========================================================
 
-        return(
-          list(
-            src = "",
-            contentType = "image/jpeg"
+  if (
+    !"human_detected" %in% names(meta)
+  ) {
+
+    if (
+      "n_human" %in% names(meta)
+    ) {
+
+      meta$human_detected <-
+        suppressWarnings(
+          as.numeric(
+            meta$n_human
           )
+        ) > 0
+
+    } else {
+
+      meta$human_detected <- FALSE
+
+    }
+
+  } else {
+
+    meta$human_detected <-
+      to_logical(
+        meta$human_detected
+      )
+
+  }
+
+
+  if (
+    !"vehicle_detected" %in% names(meta)
+  ) {
+
+    if (
+      "n_vehicle" %in% names(meta)
+    ) {
+
+      meta$vehicle_detected <-
+        suppressWarnings(
+          as.numeric(
+            meta$n_vehicle
+          )
+        ) > 0
+
+    } else {
+
+      meta$vehicle_detected <- FALSE
+
+    }
+
+  } else {
+
+    meta$vehicle_detected <-
+      to_logical(
+        meta$vehicle_detected
+      )
+
+  }
+
+
+  if (
+    !"n_animal" %in% names(meta)
+  ) {
+
+    meta$n_animal <- 0
+
+  }
+
+
+  if (
+    !"n_human" %in% names(meta)
+  ) {
+
+    meta$n_human <- 0
+
+  }
+
+
+  if (
+    !"n_vehicle" %in% names(meta)
+  ) {
+
+    meta$n_vehicle <- 0
+
+  }
+
+
+  if (
+    !"max_confidence" %in% names(meta)
+  ) {
+
+    meta$max_confidence <- NA_real_
+
+  }
+
+  # ==========================================================
+  # 10. Species metadata columns
+  # ==========================================================
+
+  if (
+    !"species" %in% names(meta)
+  ) {
+
+    meta$species <- NA_character_
+
+  }
+
+
+  if (
+    !"scientific_name" %in% names(meta)
+  ) {
+
+    meta$scientific_name <- NA_character_
+
+  }
+
+  # ==========================================================
+  # 11. Conservation status columns
+  # ==========================================================
+
+  # IMPORTANT:
+  #
+  # Exact column names:
+  #
+  #   IUCN_2025
+  #   CITES_2025
+  #   P106_2018
+  #
+  # Do not change these names.
+
+  if (
+    !"IUCN_2025" %in% names(meta)
+  ) {
+
+    meta[["IUCN_2025"]] <-
+      NA_character_
+
+  }
+
+
+  if (
+    !"CITES_2025" %in% names(meta)
+  ) {
+
+    meta[["CITES_2025"]] <-
+      NA_character_
+
+  }
+
+
+  if (
+    !"P106_2018" %in% names(meta)
+  ) {
+
+    meta[["P106_2018"]] <-
+      NA_character_
+
+  }
+
+  # ==========================================================
+  # 12. Read internal species reference
+  # ==========================================================
+
+  species_table <-
+    monitoR_species()
+
+  if (
+    !is.data.frame(
+      species_table
+    )
+  ) {
+
+    stop(
+      "monitoR_species() did not return a data.frame."
+    )
+
+  }
+
+  # ----------------------------------------------------------
+  # Required species columns
+  # ----------------------------------------------------------
+
+  required_species_columns <- c(
+    "common_name",
+    "scientific_name",
+    "IUCN_2025",
+    "CITES_2025",
+    "P106_2018"
+  )
+
+  missing_species_columns <-
+    setdiff(
+      required_species_columns,
+      names(species_table)
+    )
+
+  if (
+    length(
+      missing_species_columns
+    ) > 0
+  ) {
+
+    stop(
+      "The internal species table is missing:\n",
+      paste(
+        missing_species_columns,
+        collapse = ", "
+      ),
+      "\n\nExpected columns:\n",
+      paste(
+        required_species_columns,
+        collapse = ", "
+      )
+    )
+
+  }
+
+  # ----------------------------------------------------------
+  # Standardize species table
+  # ----------------------------------------------------------
+
+  species_table$common_name <-
+    as.character(
+      species_table$common_name
+    )
+
+  species_table$scientific_name <-
+    as.character(
+      species_table$scientific_name
+    )
+
+  species_table$IUCN_2025 <-
+    as.character(
+      species_table$IUCN_2025
+    )
+
+  species_table$CITES_2025 <-
+    as.character(
+      species_table$CITES_2025
+    )
+
+  species_table[["P106_2018"]] <-
+    as.character(
+      species_table[["P106_2018"]]
+    )
+
+  # ==========================================================
+  # 13. Identify animal frames that still need identification
+  # ==========================================================
+
+  species_empty <- is.na(meta$species) |
+    trimws(as.character(meta$species)) == "" |
+    trimws(as.character(meta$species)) == "NA"
+
+  animal_idx <- which(
+    meta$animal_detected &
+      species_empty
+  )
+
+  if (
+    length(animal_idx) == 0
+  ) {
+
+    stop(
+      "No animal detections were found in the metadata."
+    )
+
+  }
+
+  # ==========================================================
+  # 14. USER INTERFACE
+  # ==========================================================
+
+  ui <- shiny::fluidPage(
+
+    # --------------------------------------------------------
+    # CSS
+    # --------------------------------------------------------
+
+    shiny::tags$head(
+
+      shiny::tags$style(
+        shiny::HTML(
+          "
+          body {
+            font-family: Arial, sans-serif;
+          }
+
+          .control-panel {
+            background-color: #f7f7f7;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 15px;
+          }
+
+          .image-panel {
+            padding: 10px;
+          }
+
+          .section-title {
+            font-weight: bold;
+            font-size: 16px;
+            margin-top: 10px;
+            margin-bottom: 10px;
+          }
+
+          .status-box {
+            background-color: #ffffff;
+            border: 1px solid #dddddd;
+            border-radius: 6px;
+            padding: 10px;
+            white-space: pre-line;
+          }
+
+          .btn {
+            margin-right: 5px;
+          }
+          "
+        )
+      )
+
+    ),
+
+    # --------------------------------------------------------
+    # Title
+    # --------------------------------------------------------
+
+    shiny::titlePanel(
+      "monitoR — Camera Trap Species Annotation"
+    ),
+
+    # --------------------------------------------------------
+    # Main row
+    # --------------------------------------------------------
+
+    shiny::fluidRow(
+
+      # ======================================================
+      # LEFT: IMAGE
+      # ======================================================
+
+      shiny::column(
+
+        width = 9,
+
+        class = "image-panel",
+
+        shiny::h4(
+          textOutput(
+            outputId = "record_title"
+          )
+        ),
+
+        shiny::imageOutput(
+          outputId = "animal_image",
+          height = "650px"
+        ),
+
+        shiny::hr(),
+
+        shiny::h4(
+          "Record Information"
+        ),
+
+        shiny::tableOutput(
+          outputId = "record_info"
+        ),
+
+        shiny::hr(),
+
+        shiny::h4(
+          "Current Video"
+        ),
+
+        shiny::textOutput(
+          outputId = "current_video_info"
         )
 
-      }
+      ),
 
-      # ----------------------------------------------------------
-      # Read image
-      # ----------------------------------------------------------
+      # ======================================================
+      # RIGHT: CONTROL PANEL
+      # ======================================================
 
-      img <- magick::image_read(
-        image_file
-      )
+      shiny::column(
 
-      # ----------------------------------------------------------
-      # Apply brightness adjustment
-      # ----------------------------------------------------------
+        width = 3,
 
-      brightness <- input$brightness
+        class = "control-panel",
 
-      if (
-        is.null(brightness) ||
-        is.na(brightness)
-      ) {
+        shiny::h4(
+          "Species Identification"
+        ),
 
-        brightness <- 100
+        shiny::selectInput(
 
-      }
+          inputId = "species",
 
-      if (
-        brightness != 100
-      ) {
+          label = "Species:",
 
-        img <- magick::image_modulate(
-          img,
-          brightness = brightness,
-          saturation = 100,
-          hue = 100
+          choices = c(
+            "",
+            species_table$common_name
+          ),
+
+          selected = ""
+
+        ),
+
+        shiny::hr(),
+
+        shiny::h4(
+          "Image Adjustment"
+        ),
+
+        shiny::sliderInput(
+
+          inputId = "brightness",
+
+          label = "Brightness:",
+
+          min = 0.5,
+
+          max = 2,
+
+          value = 1,
+
+          step = 0.05
+
+        ),
+
+        shiny::hr(),
+
+        shiny::h4(
+          "MegaDetector"
+        ),
+
+        shiny::div(
+          class = "status-box",
+
+          shiny::textOutput(
+            outputId = "megadetector_info"
+          )
+
+        ),
+
+        shiny::hr(),
+
+        shiny::h4(
+          "Conservation Status"
+        ),
+
+        shiny::div(
+          class = "status-box",
+
+          shiny::textOutput(
+            outputId = "conservation_info"
+          )
+
+        ),
+
+        shiny::hr(),
+
+        shiny::actionButton(
+          inputId = "previous",
+          label = "Previous"
+        ),
+
+        shiny::actionButton(
+          inputId = "save_next",
+          label = "Save & Next"
+        ),
+
+        shiny::br(),
+        shiny::br(),
+
+        shiny::textOutput(
+          outputId = "progress"
         )
 
-      }
-
-      # ----------------------------------------------------------
-      # Create temporary image
-      # ----------------------------------------------------------
-
-      temp_file <- tempfile(
-        fileext = ".jpg"
       )
 
-      magick::image_write(
-        img,
-        path = temp_file,
-        format = "jpg",
-        quality = 95
+    )
+
+  )
+
+  # ==========================================================
+  # 15. SERVER
+  # ==========================================================
+
+  server <- function(
+    input,
+    output,
+    session
+  ) {
+
+    # ========================================================
+    # Reactive values
+    # ========================================================
+
+    rv <- shiny::reactiveValues(
+
+      meta = meta,
+
+      animal_idx = animal_idx,
+
+      current_position = 1
+
+    )
+
+    # ========================================================
+    # Current record
+    # ========================================================
+
+    current_record <- shiny::reactive({
+
+      shiny::req(
+        length(
+          rv$animal_idx
+        ) > 0
       )
 
-      list(
-        src = temp_file,
-        contentType = "image/jpeg"
-      )
+      idx <-
+        rv$animal_idx[
+          rv$current_position
+        ]
 
-    }, deleteFile = TRUE)
-
-
-    # ----------------------------------------------------------
-    # Record information
-    # ----------------------------------------------------------
-
-    output$info <- shiny::renderPrint({
-
-      row <- current_row()
-
-      shiny::req(row)
-
-      x <- rv$meta[
-        row,
+      rv$meta[
+        idx,
         ,
         drop = FALSE
       ]
 
-      get_value <- function(
-    data,
-    column
-      ) {
+    })
 
-        if (column %in% names(data)) {
+    # ========================================================
+    # Record title
+    # ========================================================
 
-          value <- data[[column]][1]
+    output$record_title <-
+      shiny::renderText({
 
-          if (is.na(value)) {
-            return("NA")
-          }
+        paste0(
+          "Animal Record ",
+          rv$current_position,
+          " / ",
+          length(
+            rv$animal_idx
+          )
+        )
+
+      })
+
+    # ========================================================
+    # Progress
+    # ========================================================
+
+    output$progress <-
+      shiny::renderText({
+
+        paste0(
+          "Progress: ",
+          rv$current_position,
+          " / ",
+          length(
+            rv$animal_idx
+          ),
+          " animal frames"
+        )
+
+      })
+
+    # ========================================================
+    # Animal image
+    # ========================================================
+
+    output$animal_image <-
+      shiny::renderImage({
+
+        rec <- current_record()
+
+        camera_id <-
+          safe_text(
+            rec$camera_id[1]
+          )
+
+        frame_path <-
+          safe_text(
+            rec$frame_path[1]
+          )
+
+        frame_file <-
+          basename(
+            frame_path
+          )
+
+        # ----------------------------------------------------
+        # First look in 03_ANIMAL
+        # ----------------------------------------------------
+
+        image_file <-
+          file.path(
+            config$animal_output,
+            camera_id,
+            frame_file
+          )
+
+        # ----------------------------------------------------
+        # Fallback to original frame path
+        # ----------------------------------------------------
+
+        if (
+          !file.exists(
+            image_file
+          )
+        ) {
+
+          image_file <-
+            frame_path
+
+        }
+
+        # ----------------------------------------------------
+        # Image does not exist
+        # ----------------------------------------------------
+
+        if (
+          !file.exists(
+            image_file
+          )
+        ) {
 
           return(
-            as.character(value)
+            list(
+              src = "",
+              alt = "Image not found"
+            )
           )
 
         }
 
-        return("NA")
+        # ----------------------------------------------------
+        # Brightness
+        # ----------------------------------------------------
 
-      }
+        brightness <-
+          input$brightness
 
-      cat(
-        "Camera       : ",
-        get_value(x, "camera_id"),
+        if (
+          is.null(
+            brightness
+          ) ||
+          is.na(
+            brightness
+          )
+        ) {
 
-        "\n\n",
+          brightness <- 1
 
-        "Date / Time  : ",
-        get_value(x, "datetime"),
+        }
 
-        "\n\n",
+        # ----------------------------------------------------
+        # Temporary image
+        # ----------------------------------------------------
 
-        "Frame ID     : ",
-        get_value(x, "frame_id"),
+        temp_file <-
+          tempfile(
+            fileext = ".jpg"
+          )
 
-        "\n\n",
+        # ----------------------------------------------------
+        # Read image
+        # ----------------------------------------------------
 
-        "Frame        : ",
-        basename(
-          get_value(x, "frame_path")
-        ),
+        img <-
+          magick::image_read(
+            image_file
+          )
 
-        "\n\n",
+        # ----------------------------------------------------
+        # Adjust brightness
+        # ----------------------------------------------------
 
-        "Source video : ",
-        basename(
-          get_value(x, "source_file")
-        ),
+        img <-
+          magick::image_modulate(
+            img,
+            brightness =
+              brightness * 100
+          )
 
-        "\n\n",
+        # ----------------------------------------------------
+        # Write temporary image
+        # ----------------------------------------------------
 
-        "Frame number : ",
-        get_value(x, "frame_number"),
+        magick::image_write(
+          img,
+          path = temp_file,
+          format = "jpeg"
+        )
 
-        "\n\n",
+        list(
+          src = temp_file,
+          contentType = "image/jpeg",
+          alt = frame_file
+        )
 
-        "Frame time   : ",
-        get_value(x, "frame_time_sec"),
+      },
+      deleteFile = TRUE
+      )
 
-        " sec",
+    # ========================================================
+    # MegaDetector information
+    # ========================================================
 
-        "\n\n",
+    output$megadetector_info <-
+      shiny::renderText({
 
-        "Detections   : ",
-        get_value(x, "n_detections"),
+        rec <-
+          current_record()
 
-        "\n\n",
+        animal <-
+          safe_text(
+            rec$animal_detected[1]
+          )
 
-        "Animal       : ",
-        get_value(x, "has_animal"),
+        n_animal <-
+          safe_text(
+            rec$n_animal[1]
+          )
 
-        "\n\n",
+        human <-
+          safe_text(
+            rec$human_detected[1]
+          )
 
-        "Species      : ",
-        get_value(x, "species"),
+        vehicle <-
+          safe_text(
+            rec$vehicle_detected[1]
+          )
 
-        "\n\n",
+        confidence <-
+          rec$max_confidence[1]
 
-        "Record       : ",
-        row,
-        " / ",
-        nrow(rv$meta),
+        # ----------------------------------------------------
+        # Confidence
+        # ----------------------------------------------------
 
-        "\n\n",
+        if (
+          is.na(
+            confidence
+          ) ||
+          confidence == ""
+        ) {
 
-        "Animal record: ",
-        rv$animal_position,
-        " / ",
-        length(rv$animal_idx)
+          confidence_text <- "-"
+
+        } else {
+
+          confidence_text <-
+            sprintf(
+              "%.3f",
+              as.numeric(
+                confidence
+              )
+            )
+
+        }
+
+        paste0(
+
+          "Animal detected: ",
+          animal,
+
+          " | Animals: ",
+          n_animal,
+
+          " | Human: ",
+          human,
+
+          " | Vehicle: ",
+          vehicle,
+
+          " | Max confidence: ",
+          confidence_text
+
+        )
+
+      })
+
+    # ========================================================
+    # Conservation status
+    # ========================================================
+
+    output$conservation_info <-
+      shiny::renderText({
+
+        rec <-
+          current_record()
+
+        scientific_name <-
+          safe_text(
+            rec$scientific_name[1]
+          )
+
+        iucn <-
+          safe_text(
+            rec[["IUCN_2025"]][1]
+          )
+
+        cites <-
+          safe_text(
+            rec[["CITES_2025"]][1]
+          )
+
+        p106 <-
+          safe_text(
+            rec[["P106_2018"]][1]
+          )
+
+        paste0(
+
+          "Scientific name: ",
+          scientific_name,
+
+          "\n",
+
+          "IUCN 2025: ",
+          iucn,
+
+          "\n",
+
+          "CITES 2025: ",
+          cites,
+
+          "\n",
+
+          "P106/2018: ",
+          p106
+
+        )
+
+      })
+
+    # ========================================================
+    # Record information
+    # ========================================================
+
+    output$record_info <-
+      shiny::renderTable({
+
+        rec <-
+          current_record()
+
+        data.frame(
+
+          Field = c(
+
+            "Camera ID",
+
+            "Date & Time",
+
+            "Frame ID",
+
+            "Frame Path",
+
+            "Source Video",
+
+            "Frame Number",
+
+            "Frame Time (sec)",
+
+            "Animal Detected",
+
+            "Number of Animals",
+
+            "Species",
+
+            "Scientific Name",
+
+            "IUCN 2025",
+
+            "CITES 2025",
+
+            "P106/2018"
+
+          ),
+
+          Value = c(
+
+            safe_text(
+              rec$camera_id[1]
+            ),
+
+            safe_text(
+              rec$datetime[1]
+            ),
+
+            safe_text(
+              rec$frame_id[1]
+            ),
+
+            safe_text(
+              rec$frame_path[1]
+            ),
+
+            safe_text(
+              rec$source_file[1]
+            ),
+
+            safe_text(
+              get_value(
+                rec,
+                "frame_number"
+              )
+            ),
+
+            safe_text(
+              get_value(
+                rec,
+                "frame_time_sec"
+              )
+            ),
+
+            safe_text(
+              rec$animal_detected[1]
+            ),
+
+            safe_text(
+              rec$n_animal[1]
+            ),
+
+            safe_text(
+              rec$species[1]
+            ),
+
+            safe_text(
+              rec$scientific_name[1]
+            ),
+
+            safe_text(
+              rec[["IUCN_2025"]][1]
+            ),
+
+            safe_text(
+              rec[["CITES_2025"]][1]
+            ),
+
+            safe_text(
+              rec[["P106_2018"]][1]
+            )
+
+          ),
+
+          stringsAsFactors = FALSE
+
+        )
+
+      })
+
+    # ========================================================
+    # Update species selector
+    # ========================================================
+
+    shiny::observe({
+
+      rec <-
+        current_record()
+
+      selected_species <-
+        safe_text(
+          rec$species[1],
+          default = ""
+        )
+
+      shiny::updateSelectInput(
+
+        session,
+
+        inputId = "species",
+
+        selected =
+          selected_species
+
       )
 
     })
 
-
-    # ----------------------------------------------------------
+    # ========================================================
     # Current video information
-    # ----------------------------------------------------------
+    # ========================================================
 
-    output$video_info <- shiny::renderText({
+    output$current_video_info <-
+      shiny::renderText({
 
-      row <- current_row()
+        rec <-
+          current_record()
 
-      shiny::req(row)
-
-      source_file <- as.character(
-        rv$meta$source_file[row]
-      )
-
-      same_video <- which(
-        as.character(
-          rv$meta$source_file
-        ) == source_file &
-          tolower(
-            trimws(
-              as.character(
-                rv$meta$has_animal
-              )
-            )
-          ) == "true"
-      )
-
-      n_frames <- length(
-        same_video
-      )
-
-      assigned_species <- unique(
-        trimws(
+        source_file <-
           as.character(
+            rec$source_file[1]
+          )
+
+        same_video <-
+          which(
+
+            as.character(
+              rv$meta$source_file
+            ) == source_file &
+
+              rv$meta$animal_detected
+
+          )
+
+        if (
+          length(
+            same_video
+          ) == 0
+        ) {
+
+          return(
+            "No other animal detections found in this video."
+          )
+
+        }
+
+        video_species <-
+          unique(
             rv$meta$species[
               same_video
             ]
           )
-        )
-      )
 
-      assigned_species <- assigned_species[
-        !is.na(assigned_species) &
-          assigned_species != ""
-      ]
-
-      if (
-        length(assigned_species) == 0
-      ) {
-
-        species_text <- "Not yet identified"
-
-      } else {
-
-        species_text <- paste(
-          assigned_species,
-          collapse = ", "
-        )
-
-      }
-
-      paste0(
-        "Animal frames in this video: ",
-        n_frames,
-        "\n",
-        "Species assigned: ",
-        species_text
-      )
-
-    })
-
-
-    # ----------------------------------------------------------
-    # Progress
-    # ----------------------------------------------------------
-
-    output$progress <- shiny::renderText({
-
-      total_animal <- length(
-        rv$animal_idx
-      )
-
-      identified <- sum(
-        !is.na(
-          rv$meta$species[
-            rv$animal_idx
+        video_species <-
+          video_species[
+            !is.na(
+              video_species
+            ) &
+              trimws(
+                video_species
+              ) != ""
           ]
-        ) &
-          trimws(
-            as.character(
-              rv$meta$species[
-                rv$animal_idx
-              ]
+
+        species_text <-
+          if (
+            length(
+              video_species
+            ) == 0
+          ) {
+
+            "Not yet identified"
+
+          } else {
+
+            paste(
+              video_species,
+              collapse = ", "
             )
-          ) != ""
-      )
 
-      percentage <- if (
-        total_animal > 0
-      ) {
+          }
 
-        round(
-          identified /
-            total_animal *
-            100,
-          1
+        paste0(
+
+          "Animal frames in this video: ",
+          length(
+            same_video
+          ),
+
+          "\n",
+
+          "Species assigned: ",
+          species_text
+
         )
 
-      } else {
+      })
 
-        0
-
-      }
-
-      paste0(
-        "Animal records identified: ",
-        identified,
-        " / ",
-        total_animal,
-        " (",
-        percentage,
-        "%)"
-      )
-
-    })
-
-
-    # ----------------------------------------------------------
-    # Update species selector
-    # ----------------------------------------------------------
-
-    shiny::observe({
-
-      row <- current_row()
-
-      shiny::req(row)
-
-      current_species <-
-        rv$meta$species[row]
-
-      if (
-        is.na(current_species) ||
-        trimws(
-          as.character(
-            current_species
-          )
-        ) == ""
-      ) {
-
-        shiny::updateSelectInput(
-          session,
-          "species",
-          selected = ""
-        )
-
-      } else {
-
-        shiny::updateSelectInput(
-          session,
-          "species",
-          selected = current_species
-        )
-
-      }
-
-    })
-
-
-    # ==========================================================
+    # ========================================================
     # SAVE & NEXT
-    # ==========================================================
+    # ========================================================
 
     shiny::observeEvent(
 
@@ -738,198 +1463,242 @@ monitoR_dashboard <- function(project) {
 
       {
 
-        row <- current_row()
-
-        shiny::req(row)
+        # ----------------------------------------------------
+        # Selected species
+        # ----------------------------------------------------
 
         selected_species <-
           input$species
 
-
-        # ------------------------------------------------------
-        # Validate selection
-        # ------------------------------------------------------
+        # ----------------------------------------------------
+        # Validate
+        # ----------------------------------------------------
 
         if (
-          is.null(selected_species) ||
-          is.na(selected_species) ||
+          is.null(
+            selected_species
+          ) ||
           selected_species == ""
         ) {
 
           shiny::showNotification(
-            "Please select a species before saving.",
-            type = "warning",
-            duration = 3
+
+            "Please select a species first.",
+
+            type = "error"
+
           )
 
           return()
 
         }
 
+        # ----------------------------------------------------
+        # Match species
+        # ----------------------------------------------------
 
-        # ------------------------------------------------------
-        # Find scientific name
-        # ------------------------------------------------------
+        species_match <-
+          match(
+            selected_species,
+            species_table$common_name
+          )
 
-        species_match <- match(
-          selected_species,
-          species_table$common_name
-        )
-
-        if (is.na(species_match)) {
+        if (
+          is.na(
+            species_match
+          )
+        ) {
 
           shiny::showNotification(
-            "Species was not found in the reference table.",
-            type = "error",
-            duration = 4
+
+            "Selected species was not found in species.csv.",
+
+            type = "error"
+
           )
 
           return()
 
         }
+
+        # ----------------------------------------------------
+        # Extract species information
+        # ----------------------------------------------------
 
         selected_scientific <-
           species_table$scientific_name[
             species_match
           ]
 
+        selected_iucn <-
+          species_table$IUCN_2025[
+            species_match
+          ]
 
-        # ======================================================
-        # IDENTIFY SOURCE VIDEO
-        # ======================================================
+        selected_cites <-
+          species_table$CITES_2025[
+            species_match
+          ]
 
-        source_file <- as.character(
-          rv$meta$source_file[row]
-        )
+        selected_p106 <-
+          species_table[["P106_2018"]][
+            species_match
+          ]
 
+        # ----------------------------------------------------
+        # Current frame
+        # ----------------------------------------------------
 
-        # ------------------------------------------------------
-        # Find animal frames from same video
-        # ------------------------------------------------------
+        current_idx <-
+          rv$animal_idx[
+            rv$current_position
+          ]
 
-        same_video_idx <- which(
-
+        source_file <-
           as.character(
-            rv$meta$source_file
-          ) == source_file &
+            rv$meta$source_file[
+              current_idx
+            ]
+          )
 
-            tolower(
-              trimws(
-                as.character(
-                  rv$meta$has_animal
-                )
-              )
-            ) == "true"
+        # ----------------------------------------------------
+        # Find all animal frames from same video
+        # ----------------------------------------------------
 
-        )
+        same_video_idx <-
+          which(
 
+            as.character(
+              rv$meta$source_file
+            ) == source_file &
 
-        # ------------------------------------------------------
-        # Apply species to all animal frames
-        # from the same video
-        # ------------------------------------------------------
+              rv$meta$animal_detected
+
+          )
+
+        # ----------------------------------------------------
+        # Assign species
+        # ----------------------------------------------------
 
         rv$meta$species[
           same_video_idx
-        ] <- selected_species
+        ] <-
+          selected_species
+
+        # ----------------------------------------------------
+        # Scientific name
+        # ----------------------------------------------------
 
         rv$meta$scientific_name[
           same_video_idx
-        ] <- selected_scientific
+        ] <-
+          selected_scientific
 
+        # ----------------------------------------------------
+        # IUCN
+        # ----------------------------------------------------
 
-        # ------------------------------------------------------
-        # Save COMPLETE metadata
-        # ------------------------------------------------------
+        rv$meta[["IUCN_2025"]][
+          same_video_idx
+        ] <-
+          selected_iucn
+
+        # ----------------------------------------------------
+        # CITES
+        # ----------------------------------------------------
+
+        rv$meta[["CITES_2025"]][
+          same_video_idx
+        ] <-
+          selected_cites
+
+        # ----------------------------------------------------
+        # P106
+        # ----------------------------------------------------
+
+        rv$meta[["P106_2018"]][
+          same_video_idx
+        ] <-
+          selected_p106
+
+        # ====================================================
+        # Save metadata
+        # ====================================================
 
         write.csv(
+
           rv$meta,
+
           metadata_file,
-          row.names = FALSE
+
+          row.names = FALSE,
+
+          na = ""
+
         )
 
-
-        # ------------------------------------------------------
+        # ====================================================
         # Notification
-        # ------------------------------------------------------
+        # ====================================================
 
         shiny::showNotification(
 
           paste0(
+
+            "Saved: ",
             selected_species,
-            " assigned to ",
-            length(same_video_idx),
-            " animal frame(s) from this video."
+
+            " | ",
+            selected_scientific,
+
+            "\n",
+
+            "IUCN 2025: ",
+            safe_text(
+              selected_iucn
+            ),
+
+            " | ",
+
+            "CITES 2025: ",
+            safe_text(
+              selected_cites
+            ),
+
+            " | ",
+
+            "P106_2018: ",
+            safe_text(
+              selected_p106
+            )
+
           ),
 
           type = "message",
 
-          duration = 4
+          duration = 5
 
         )
 
-
-        # ======================================================
-        # FIND NEXT UNIDENTIFIED ANIMAL
-        # ======================================================
-
-        remaining_unidentified <- rv$animal_idx[
-
-          is.na(
-            rv$meta$species[
-              rv$animal_idx
-            ]
-          ) |
-
-            trimws(
-              as.character(
-                rv$meta$species[
-                  rv$animal_idx
-                ]
-              )
-            ) == ""
-
-        ]
-
-
-        # ------------------------------------------------------
-        # Move to next record
-        # ------------------------------------------------------
+        # ====================================================
+        # Move to next
+        # ====================================================
 
         if (
+          rv$current_position <
           length(
-            remaining_unidentified
-          ) > 0
+            rv$animal_idx
+          )
         ) {
 
-          later_records <-
-            remaining_unidentified[
-              remaining_unidentified > row
-            ]
-
-          if (
-            length(later_records) > 0
-          ) {
-
-            next_row <- later_records[1]
-
-          } else {
-
-            next_row <- remaining_unidentified[1]
-
-          }
-
-          rv$animal_position <-
-            match(
-              next_row,
-              rv$animal_idx
-            )
+          rv$current_position <-
+            rv$current_position + 1
 
         } else {
 
           shiny::showNotification(
 
-            "All animal records have been identified.",
+            "All animal records have been reviewed.",
 
             type = "message",
 
@@ -943,10 +1712,9 @@ monitoR_dashboard <- function(project) {
 
     )
 
-
-    # ==========================================================
+    # ========================================================
     # PREVIOUS
-    # ==========================================================
+    # ========================================================
 
     shiny::observeEvent(
 
@@ -955,11 +1723,21 @@ monitoR_dashboard <- function(project) {
       {
 
         if (
-          rv$animal_position > 1
+          rv$current_position > 1
         ) {
 
-          rv$animal_position <-
-            rv$animal_position - 1
+          rv$current_position <-
+            rv$current_position - 1
+
+        } else {
+
+          shiny::showNotification(
+
+            "This is the first animal record.",
+
+            type = "warning"
+
+          )
 
         }
 
@@ -969,14 +1747,16 @@ monitoR_dashboard <- function(project) {
 
   }
 
-
-  # ============================================================
-  # LAUNCH APPLICATION
-  # ============================================================
+  # ==========================================================
+  # 16. Launch application
+  # ==========================================================
 
   shiny::shinyApp(
+
     ui = ui,
+
     server = server
+
   )
 
 }

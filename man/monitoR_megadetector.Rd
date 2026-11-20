@@ -2,57 +2,50 @@
 % Please edit documentation in R/monitoR_megadetector.R
 \name{monitoR_megadetector}
 \alias{monitoR_megadetector}
-\title{Run MegaDetector on camera-trap frames}
+\title{Run MegaDetector and extract animal frames}
 \usage{
 monitoR_megadetector(
   project,
   python_path,
   detector_script,
   model_path,
-  threshold = 0.1,
-  annotate = TRUE,
-  overwrite = FALSE
+  threshold = 0.2,
+  overwrite = FALSE,
+  draw_bbox = TRUE,
+  label = TRUE
 )
 }
 \arguments{
 \item{project}{Character. Path to a monitoR project.}
 
-\item{python_path}{Character. Path to the Python executable.}
+\item{python_path}{Character. Path to Python executable.}
 
-\item{detector_script}{Character. Path to the MegaDetector Python script.}
+\item{detector_script}{Character. Path to
+run_detector_batch.py.}
 
-\item{model_path}{Character. Path to the MegaDetector model.}
+\item{model_path}{Character. Path to MegaDetector model.}
 
-\item{threshold}{Numeric. Detection confidence threshold between 0 and 1.}
+\item{threshold}{Numeric. MegaDetector confidence threshold.
+Default is 0.2.}
 
-\item{annotate}{Logical. Whether to create annotated images with
-MegaDetector bounding boxes.}
+\item{overwrite}{Logical. Whether to rerun MegaDetector and
+overwrite existing outputs. Default is FALSE.}
 
-\item{overwrite}{Logical. Whether to overwrite existing MegaDetector
-results.}
+\item{draw_bbox}{Logical. Whether to draw animal bounding boxes.
+Default is TRUE.}
+
+\item{label}{Logical. Whether to draw confidence labels.
+Default is TRUE.}
 }
 \value{
-Invisibly returns a list containing frame-level metadata,
-detection-level metadata, and run metadata.
+Invisibly returns a data.frame containing
+frame-level MegaDetector metadata.
 }
 \description{
-Runs MegaDetector on images listed in \code{frame_metadata.csv},
-parses the MegaDetector JSON output, creates detection-level
-metadata, updates frame-level metadata, and optionally creates
-annotated images with bounding boxes.
+Runs MegaDetector on all camera folders in a monitoR project,
+creates simplified frame-level detection metadata, and exports
+frames containing animals to the 03_ANIMAL directory.
 }
 \details{
-MegaDetector produces detections at the broad category level:
-animal, person, and vehicle. It does not identify species.
-
-The function creates:
-
-\itemize{
-\item \code{detection_metadata.csv}: one row per detection.
-\item \code{frame_metadata_updated.csv}: one row per frame.
-\item \code{megadetector_results.json}: raw MegaDetector output.
-\item \code{megadetector_image_list.txt}: image list submitted to MegaDetector.
-\item \code{megadetector_run.csv}: processing information.
-\item annotated images in \verb{03_ANIMAL/} when \code{annotate = TRUE}.
-}
+MegaDetector raw JSON results are retained for provenance.
 }

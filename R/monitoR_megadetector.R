@@ -1,37 +1,27 @@
-#' Run MegaDetector on camera-trap frames
+#' Run MegaDetector and extract animal frames
 #'
-#' Runs MegaDetector on images listed in `frame_metadata.csv`,
-#' parses the MegaDetector JSON output, creates detection-level
-#' metadata, updates frame-level metadata, and optionally creates
-#' annotated images with bounding boxes.
+#' Runs MegaDetector on all camera folders in a monitoR project,
+#' creates simplified frame-level detection metadata, and exports
+#' frames containing animals to the 03_ANIMAL directory.
+#'
+#' MegaDetector raw JSON results are retained for provenance.
 #'
 #' @param project Character. Path to a monitoR project.
-#' @param python_path Character. Path to the Python executable.
-#' @param detector_script Character. Path to the MegaDetector Python script.
-#' @param model_path Character. Path to the MegaDetector model.
-#' @param threshold Numeric. Detection confidence threshold between 0 and 1.
-#' @param annotate Logical. Whether to create annotated images with
-#'   MegaDetector bounding boxes.
-#' @param overwrite Logical. Whether to overwrite existing MegaDetector
-#'   results.
+#' @param python_path Character. Path to Python executable.
+#' @param detector_script Character. Path to
+#'   run_detector_batch.py.
+#' @param model_path Character. Path to MegaDetector model.
+#' @param threshold Numeric. MegaDetector confidence threshold.
+#'   Default is 0.2.
+#' @param overwrite Logical. Whether to rerun MegaDetector and
+#'   overwrite existing outputs. Default is FALSE.
+#' @param draw_bbox Logical. Whether to draw animal bounding boxes.
+#'   Default is TRUE.
+#' @param label Logical. Whether to draw confidence labels.
+#'   Default is TRUE.
 #'
-#' @return Invisibly returns a list containing frame-level metadata,
-#'   detection-level metadata, and run metadata.
-#'
-#' @details
-#' MegaDetector produces detections at the broad category level:
-#' animal, person, and vehicle. It does not identify species.
-#'
-#' The function creates:
-#'
-#' \itemize{
-#'   \item `detection_metadata.csv`: one row per detection.
-#'   \item `frame_metadata_updated.csv`: one row per frame.
-#'   \item `megadetector_results.json`: raw MegaDetector output.
-#'   \item `megadetector_image_list.txt`: image list submitted to MegaDetector.
-#'   \item `megadetector_run.csv`: processing information.
-#'   \item annotated images in `03_ANIMAL/` when `annotate = TRUE`.
-#' }
+#' @return Invisibly returns a data.frame containing
+#'   frame-level MegaDetector metadata.
 #'
 #' @export
 monitoR_megadetector <- function(
@@ -39,14 +29,15 @@ monitoR_megadetector <- function(
     python_path,
     detector_script,
     model_path,
-    threshold = 0.1,
-    annotate = TRUE,
-    overwrite = FALSE
+    threshold = 0.2,
+    overwrite = FALSE,
+    draw_bbox = TRUE,
+    label = TRUE
 ) {
 
-  # ============================================================
-  # 1. CHECK INPUTS
-  # ============================================================
+  # ==========================================================
+  # 1. CHECK ARGUMENTS
+  # ==========================================================
 
   if (
     !is.numeric(threshold) ||
@@ -57,20 +48,11 @@ monitoR_megadetector <- function(
   ) {
 
     stop(
-      "`threshold` must be a single numeric value between 0 and 1."
+      "'threshold' must be a single numeric value between 0 and 1."
     )
+
   }
 
-  if (
-    !is.logical(annotate) ||
-    length(annotate) != 1 ||
-    is.na(annotate)
-  ) {
-
-    stop(
-      "`annotate` must be TRUE or FALSE."
-    )
-  }
 
   if (
     !is.logical(overwrite) ||
@@ -79,25 +61,96 @@ monitoR_megadetector <- function(
   ) {
 
     stop(
-      "`overwrite` must be TRUE or FALSE."
+      "'overwrite' must be TRUE or FALSE."
     )
+
   }
 
-  # ============================================================
-  # 2. CHECK PROJECT
-  # ============================================================
 
-  if (!dir.exists(project)) {
+  if (
+    !is.logical(draw_bbox) ||
+    length(draw_bbox) != 1 ||
+    is.na(draw_bbox)
+  ) {
 
     stop(
-      "Project directory does not exist:\n",
-      project
+      "'draw_bbox' must be TRUE or FALSE."
     )
+
   }
 
-  # ============================================================
-  # 3. CHECK PYTHON / MEGADETECTOR FILES
-  # ============================================================
+
+  if (
+    !is.logical(label) ||
+    length(label) != 1 ||
+    is.na(label)
+  ) {
+
+    stop(
+      "'label' must be TRUE or FALSE."
+    )
+
+  }
+
+
+  # ==========================================================
+  # 2. CHECK REQUIRED PACKAGES
+  # ==========================================================
+
+  if (
+    !requireNamespace(
+      "jsonlite",
+      quietly = TRUE
+    )
+  ) {
+
+    stop(
+      "Package 'jsonlite' is required.\n",
+      "Install using install.packages('jsonlite')."
+    )
+
+  }
+
+
+  if (
+    !requireNamespace(
+      "jpeg",
+      quietly = TRUE
+    )
+  ) {
+
+    stop(
+      "Package 'jpeg' is required.\n",
+      "Install using install.packages('jpeg')."
+    )
+
+  }
+
+
+  # ==========================================================
+  # 3. READ PROJECT CONFIGURATION
+  # ==========================================================
+
+  config <- monitoR_config(project)
+
+  frame_dir <- config$frame_output
+  animal_dir <- config$animal_output
+  metadata_dir <- config$metadata_path
+
+
+  # ==========================================================
+  # 4. CHECK PATHS
+  # ==========================================================
+
+  if (!dir.exists(frame_dir)) {
+
+    stop(
+      "Frame directory does not exist:\n",
+      frame_dir
+    )
+
+  }
+
 
   if (!file.exists(python_path)) {
 
@@ -105,7 +158,9 @@ monitoR_megadetector <- function(
       "Python executable not found:\n",
       python_path
     )
+
   }
+
 
   if (!file.exists(detector_script)) {
 
@@ -113,7 +168,9 @@ monitoR_megadetector <- function(
       "MegaDetector detector script not found:\n",
       detector_script
     )
+
   }
+
 
   if (!file.exists(model_path)) {
 
@@ -121,241 +178,58 @@ monitoR_megadetector <- function(
       "MegaDetector model not found:\n",
       model_path
     )
+
   }
 
-  # ============================================================
-  # 4. CHECK REQUIRED R PACKAGES
-  # ============================================================
 
-  if (!requireNamespace(
-    "jsonlite",
-    quietly = TRUE
-  )) {
+  # ==========================================================
+  # 5. CREATE OUTPUT DIRECTORIES
+  # ==========================================================
 
-    stop(
-      "Package `jsonlite` is required.\n",
-      "Install using install.packages('jsonlite')."
-    )
-  }
+  dir.create(
+    animal_dir,
+    recursive = TRUE,
+    showWarnings = FALSE
+  )
+
+  dir.create(
+    metadata_dir,
+    recursive = TRUE,
+    showWarnings = FALSE
+  )
+
+
+  # ==========================================================
+  # 6. FIND CAMERA FOLDERS
+  # ==========================================================
+
+  camera_folders <- list.dirs(
+    frame_dir,
+    recursive = FALSE,
+    full.names = TRUE
+  )
+
 
   if (
-    annotate &&
-    !requireNamespace(
-      "magick",
-      quietly = TRUE
-    )
+    length(camera_folders) == 0
   ) {
 
     stop(
-      "Package `magick` is required when `annotate = TRUE`.\n",
-      "Install using install.packages('magick')."
+      "No camera folders found in:\n",
+      frame_dir
     )
+
   }
 
-  # ============================================================
-  # 5. READ PROJECT CONFIGURATION
-  # ============================================================
 
-  config <- monitoR_config(
-    project
-  )
+  # ==========================================================
+  # 7. INITIALIZE
+  # ==========================================================
 
-  metadata_dir <- config$metadata_path
+  all_frames <- list()
 
-  if (!dir.exists(metadata_dir)) {
+  started <- Sys.time()
 
-    dir.create(
-      metadata_dir,
-      recursive = TRUE,
-      showWarnings = FALSE
-    )
-  }
-
-  # ============================================================
-  # 6. DEFINE FILE PATHS
-  # ============================================================
-
-  frame_metadata_file <- file.path(
-    metadata_dir,
-    "frame_metadata.csv"
-  )
-
-  frame_metadata_updated_file <- file.path(
-    metadata_dir,
-    "frame_metadata_updated.csv"
-  )
-
-  detection_metadata_file <- file.path(
-    metadata_dir,
-    "detection_metadata.csv"
-  )
-
-  json_output <- file.path(
-    metadata_dir,
-    "megadetector_results.json"
-  )
-
-  image_list_file <- file.path(
-    metadata_dir,
-    "megadetector_image_list.txt"
-  )
-
-  run_metadata_file <- file.path(
-    metadata_dir,
-    "megadetector_run.csv"
-  )
-
-  # ============================================================
-  # 7. DEFINE ANNOTATION DIRECTORY
-  # ============================================================
-
-  annotation_dir <- file.path(
-    project,
-    "03_ANIMAL"
-  )
-
-  if (
-    annotate &&
-    !dir.exists(annotation_dir)
-  ) {
-
-    dir.create(
-      annotation_dir,
-      recursive = TRUE,
-      showWarnings = FALSE
-    )
-  }
-
-  # ============================================================
-  # 8. CHECK FRAME METADATA
-  # ============================================================
-
-  if (!file.exists(frame_metadata_file)) {
-
-    stop(
-      "Frame metadata not found:\n",
-      frame_metadata_file,
-      "\n\n",
-      "Please run monitoR_extract_media() first."
-    )
-  }
-
-  frame_metadata <- read.csv(
-    frame_metadata_file,
-    stringsAsFactors = FALSE,
-    check.names = FALSE
-  )
-
-  # ============================================================
-  # 9. CHECK REQUIRED COLUMNS
-  # ============================================================
-
-  required_columns <- c(
-    "frame_id",
-    "frame_path",
-    "camera_id",
-    "datetime"
-  )
-
-  missing_columns <- setdiff(
-    required_columns,
-    names(frame_metadata)
-  )
-
-  if (
-    length(missing_columns) > 0
-  ) {
-
-    stop(
-      "The following required columns are missing from ",
-      "frame_metadata.csv:\n",
-      paste(
-        missing_columns,
-        collapse = ", "
-      )
-    )
-  }
-
-  # ============================================================
-  # 10. NORMALIZE IMAGE PATH
-  # ============================================================
-
-  frame_metadata$frame_path <- normalizePath(
-    frame_metadata$frame_path,
-    winslash = "/",
-    mustWork = FALSE
-  )
-
-  # ============================================================
-  # 11. CHECK IMAGE FILES
-  # ============================================================
-
-  image_exists <- file.exists(
-    frame_metadata$frame_path
-  )
-
-  n_missing_images <- sum(
-    !image_exists
-  )
-
-  if (
-    n_missing_images > 0
-  ) {
-
-    warning(
-      n_missing_images,
-      " image file(s) listed in frame_metadata.csv ",
-      "could not be found."
-    )
-  }
-
-  frame_metadata <- frame_metadata[
-    image_exists,
-    ,
-    drop = FALSE
-  ]
-
-  if (
-    nrow(frame_metadata) == 0
-  ) {
-
-    stop(
-      "No valid image files were found."
-    )
-  }
-
-  # ============================================================
-  # 12. CHECK EXISTING MEGADETECTOR RESULT
-  # ============================================================
-
-  if (
-    file.exists(json_output) &&
-    !overwrite
-  ) {
-
-    stop(
-      "MegaDetector JSON output already exists:\n",
-      json_output,
-      "\n\n",
-      "Use `overwrite = TRUE` to run MegaDetector again."
-    )
-  }
-
-  # ============================================================
-  # 13. CREATE IMAGE LIST
-  # ============================================================
-
-  image_paths <- frame_metadata$frame_path
-
-  writeLines(
-    image_paths,
-    con = image_list_file,
-    useBytes = TRUE
-  )
-
-  # ============================================================
-  # 14. RUN MEGADETECTOR
-  # ============================================================
 
   message("")
   message("---------------------------------------------")
@@ -363,896 +237,1250 @@ monitoR_megadetector <- function(
   message("---------------------------------------------")
 
   message(
-    "Number of images : ",
-    length(image_paths)
+    "Project   : ",
+    project
   )
 
   message(
-    "Threshold        : ",
+    "Threshold : ",
     threshold
   )
 
   message(
-    "Annotation       : ",
-    annotate
+    "Cameras   : ",
+    length(camera_folders)
   )
 
-  message(
-    "Python           : ",
-    python_path
-  )
 
-  message(
-    "Detector script  : ",
-    detector_script
-  )
-
-  message(
-    "Model            : ",
-    model_path
-  )
-
-  started <- Sys.time()
-
-  # ============================================================
-  # MEGADETECTOR ARGUMENTS
-  # ============================================================
-
-  md_args <- c(
-    detector_script,
-    model_path,
-    image_list_file,
-    json_output,
-    "--threshold",
-    as.character(threshold)
-  )
-
-  # ============================================================
-  # RUN PYTHON
-  # ============================================================
-
-  status <- system2(
-    command = python_path,
-    args = md_args
-  )
-
-  ended <- Sys.time()
-
-  # ============================================================
-  # 15. CHECK MEGADETECTOR RESULT
-  # ============================================================
-
-  if (
-    status != 0 ||
-    !file.exists(json_output)
-  ) {
-
-    stop(
-      "MegaDetector failed.\n",
-      "Exit status: ",
-      status,
-      "\n\n",
-      "Please verify the Python environment and ",
-      "MegaDetector command."
-    )
-  }
-
-  message("")
-  message(
-    "MegaDetector completed successfully."
-  )
-
-  # ============================================================
-  # 16. READ MEGADETECTOR JSON
-  # ============================================================
-
-  md_results <- jsonlite::fromJSON(
-    json_output,
-    simplifyVector = FALSE
-  )
-
-  # ============================================================
-  # 17. CHECK JSON STRUCTURE
-  # ============================================================
-
-  if (
-    is.null(md_results$images)
-  ) {
-
-    stop(
-      "MegaDetector JSON does not contain an `images` object."
-    )
-  }
-
-  md_images <- md_results$images
-
-  # ============================================================
-  # 18. INITIALIZE DETECTION LIST
-  # ============================================================
-
-  detection_list <- list()
-
-  detection_columns <- c(
-    "frame_id",
-    "image_path",
-    "detection_id",
-    "category",
-    "confidence",
-    "bbox_x",
-    "bbox_y",
-    "bbox_width",
-    "bbox_height"
-  )
-
-  # ============================================================
-  # 19. LOOP THROUGH MEGADETECTOR IMAGES
-  # ============================================================
+  # ==========================================================
+  # 8. LOOP CAMERA
+  # ==========================================================
 
   for (
-    i in seq_along(md_images)
+    cam_i in seq_along(camera_folders)
   ) {
 
-    image_result <- md_images[[i]]
+    cam_path <- camera_folders[cam_i]
 
-    # ----------------------------------------------------------
-    # Get image path
-    # ----------------------------------------------------------
+    cam_id <- basename(cam_path)
 
-    image_file <- image_result$file
+
+    message("")
+    message(
+      "============================================="
+    )
+
+    message(
+      "Camera ",
+      cam_i,
+      "/",
+      length(camera_folders),
+      ": ",
+      cam_id
+    )
+
+    message(
+      "============================================="
+    )
+
+
+    # --------------------------------------------------------
+    # CREATE ANIMAL OUTPUT DIRECTORY
+    # --------------------------------------------------------
+
+    out_animal <- file.path(
+      animal_dir,
+      cam_id
+    )
+
+
+    dir.create(
+      out_animal,
+      recursive = TRUE,
+      showWarnings = FALSE
+    )
+
+
+    # --------------------------------------------------------
+    # MEGADETECTOR JSON
+    # --------------------------------------------------------
+
+    md_json <- file.path(
+      cam_path,
+      "results.json"
+    )
+
+
+    # --------------------------------------------------------
+    # RUN MEGADETECTOR
+    # --------------------------------------------------------
 
     if (
-      is.null(image_file) ||
-      length(image_file) == 0
+      !file.exists(md_json) ||
+      overwrite
     ) {
+
+      message(
+        "Running MegaDetector..."
+      )
+
+
+      status <- system2(
+        command = python_path,
+        args = c(
+          shQuote(detector_script),
+          shQuote(model_path),
+          shQuote(cam_path),
+          shQuote(md_json),
+          "--threshold",
+          as.character(threshold)
+        )
+      )
+
+
+      if (
+        status != 0
+      ) {
+
+        warning(
+          "MegaDetector failed for camera: ",
+          cam_id
+        )
+
+        next
+
+      }
+
+    } else {
+
+      message(
+        "Existing results.json found."
+      )
+
+      message(
+        "Using existing MegaDetector result."
+      )
+
+    }
+
+
+    # --------------------------------------------------------
+    # CHECK JSON
+    # --------------------------------------------------------
+
+    if (!file.exists(md_json)) {
+
+      warning(
+        "MegaDetector JSON was not created for camera: ",
+        cam_id
+      )
 
       next
+
     }
 
-    image_file <- normalizePath(
-      image_file,
-      winslash = "/",
-      mustWork = FALSE
+
+    # --------------------------------------------------------
+    # READ JSON
+    # --------------------------------------------------------
+
+    md <- tryCatch(
+
+      jsonlite::fromJSON(
+        md_json,
+        simplifyVector = FALSE
+      ),
+
+      error = function(e) {
+
+        warning(
+          "Could not read MegaDetector JSON for camera: ",
+          cam_id,
+          "\n",
+          conditionMessage(e)
+        )
+
+        NULL
+
+      }
+
     )
 
-    # ----------------------------------------------------------
-    # Match image with frame metadata
-    # ----------------------------------------------------------
 
-    match_index <- match(
-      image_file,
-      frame_metadata$frame_path
-    )
+    if (is.null(md)) {
 
-    # ----------------------------------------------------------
-    # Fallback: basename matching
-    # ----------------------------------------------------------
+      next
 
-    if (
-      is.na(match_index)
-    ) {
-
-      match_index <- match(
-        basename(image_file),
-        basename(frame_metadata$frame_path)
-      )
     }
 
-    # ----------------------------------------------------------
-    # Skip if image cannot be matched
-    # ----------------------------------------------------------
+
+    # --------------------------------------------------------
+    # CHECK IMAGES
+    # --------------------------------------------------------
 
     if (
-      is.na(match_index)
+      is.null(md$images) ||
+      length(md$images) == 0
     ) {
 
       warning(
-        "Could not match MegaDetector image to ",
-        "frame_metadata:\n",
-        image_file
+        "No images found in MegaDetector result: ",
+        cam_id
       )
 
       next
+
     }
 
-    # ----------------------------------------------------------
-    # Frame ID
-    # ----------------------------------------------------------
 
-    current_frame_id <- frame_metadata$frame_id[
-      match_index
-    ]
+    # ========================================================
+    # LOOP FRAME
+    # ========================================================
 
-    # ----------------------------------------------------------
-    # Camera ID
-    # ----------------------------------------------------------
-
-    current_camera_id <- frame_metadata$camera_id[
-      match_index
-    ]
-
-    # ==========================================================
-    # 20. GET DETECTIONS
-    # ==========================================================
-
-    detections <- image_result$detections
-
-    # ----------------------------------------------------------
-    # No detections
-    # ----------------------------------------------------------
-
-    if (
-      is.null(detections) ||
-      length(detections) == 0
+    for (
+      img_i in seq_along(md$images)
     ) {
 
-      next
-    }
+      img_info <- md$images[[img_i]]
 
-    # ==========================================================
-    # 21. DRAW ANIMAL BOUNDING BOXES
-    # ==========================================================
 
-    if (
-      annotate
-    ) {
+      # ------------------------------------------------------
+      # SOURCE IMAGE
+      # ------------------------------------------------------
 
-      # --------------------------------------------------------
-      # Select animal detections only
-      # Category 1 = animal
-      # --------------------------------------------------------
+      src_file <- as.character(
+        img_info$file
+      )
 
-      animal_detections <- Filter(
+
+      # ------------------------------------------------------
+      # DETECTIONS
+      # ------------------------------------------------------
+
+      detections <- img_info$detections
+
+
+      # ======================================================
+      # 9A. BLANK FRAME
+      # ======================================================
+
+      if (
+        is.null(detections) ||
+        length(detections) == 0
+      ) {
+
+        temp <- data.frame(
+
+          camera_id = cam_id,
+
+          frame_file = basename(
+            src_file
+          ),
+
+          frame_path = src_file,
+
+          frame_class = "blank",
+
+          animal_detected = FALSE,
+
+          human_detected = FALSE,
+
+          vehicle_detected = FALSE,
+
+          n_animal = 0,
+
+          n_human = 0,
+
+          n_vehicle = 0,
+
+          max_confidence = NA_real_,
+
+          stringsAsFactors = FALSE
+
+        )
+
+
+        all_frames[[length(all_frames) + 1]] <- temp
+
+
+        next
+
+      }
+
+
+      # ======================================================
+      # 9B. EXTRACT CATEGORY
+      # ======================================================
+
+      category <- vapply(
+        detections,
         function(x) {
 
           if (
             is.null(x$category)
           ) {
 
-            return(FALSE)
+            return(NA_character_)
+
           }
 
           as.character(
             x$category
-          ) == "1"
+          )
+
         },
-        detections
+        character(1)
       )
 
-      # --------------------------------------------------------
-      # Draw only if animals were detected
-      # --------------------------------------------------------
 
-      if (
-        length(animal_detections) > 0
-      ) {
+      # ======================================================
+      # 9C. EXTRACT CONFIDENCE
+      # ======================================================
 
-        annotation_camera_dir <- file.path(
-          annotation_dir,
-          current_camera_id
-        )
+      confidence <- vapply(
+        detections,
+        function(x) {
 
-        if (
-          !dir.exists(
-            annotation_camera_dir
-          )
-        ) {
-
-          dir.create(
-            annotation_camera_dir,
-            recursive = TRUE,
-            showWarnings = FALSE
-          )
-        }
-
-        output_image <- file.path(
-          annotation_camera_dir,
-          basename(image_file)
-        )
-
-        monitoR_draw_bboxes(
-          image_path = image_file,
-          output_path = output_image,
-          detections = animal_detections
-        )
-      }
-    }
-
-    # ==========================================================
-    # 22. EXTRACT DETECTION INFORMATION
-    # ==========================================================
-
-    for (
-      j in seq_along(detections)
-    ) {
-
-      detection <- detections[[j]]
-
-      # --------------------------------------------------------
-      # Category
-      # --------------------------------------------------------
-
-      category <- NA_character_
-
-      if (
-        !is.null(detection$category)
-      ) {
-
-        category <- as.character(
-          detection$category
-        )
-      }
-
-      # --------------------------------------------------------
-      # Confidence
-      # --------------------------------------------------------
-
-      confidence <- NA_real_
-
-      if (
-        !is.null(detection$conf)
-      ) {
-
-        confidence <- as.numeric(
-          detection$conf
-        )
-
-      } else if (
-        !is.null(detection$confidence)
-      ) {
-
-        confidence <- as.numeric(
-          detection$confidence
-        )
-      }
-
-      # --------------------------------------------------------
-      # Bounding box
-      # --------------------------------------------------------
-
-      bbox_x <- NA_real_
-      bbox_y <- NA_real_
-      bbox_width <- NA_real_
-      bbox_height <- NA_real_
-
-      if (
-        !is.null(detection$bbox)
-      ) {
-
-        bbox <- as.numeric(
-          unlist(
-            detection$bbox
-          )
-        )
-
-        if (
-          length(bbox) == 4
-        ) {
-
-          bbox_x <- bbox[1]
-          bbox_y <- bbox[2]
-          bbox_width <- bbox[3]
-          bbox_height <- bbox[4]
-        }
-      }
-
-      # ========================================================
-      # CREATE DETECTION RECORD
-      # ========================================================
-
-      detection_record <- data.frame(
-
-        frame_id = as.character(
-          current_frame_id
-        ),
-
-        image_path = as.character(
-          image_file
-        ),
-
-        detection_id = as.integer(
-          j
-        ),
-
-        category = as.character(
-          category
-        ),
-
-        confidence = as.numeric(
-          confidence
-        ),
-
-        bbox_x = as.numeric(
-          bbox_x
-        ),
-
-        bbox_y = as.numeric(
-          bbox_y
-        ),
-
-        bbox_width = as.numeric(
-          bbox_width
-        ),
-
-        bbox_height = as.numeric(
-          bbox_height
-        ),
-
-        stringsAsFactors = FALSE
-      )
-
-      # --------------------------------------------------------
-      # Add to detection list
-      # --------------------------------------------------------
-
-      detection_list[[length(detection_list) + 1]] <- detection_record
-    }
-  }
-
-  # ============================================================
-  # 23. COMBINE DETECTIONS
-  # ============================================================
-
-  if (
-    length(detection_list) > 0
-  ) {
-
-    detection_list <- lapply(
-      detection_list,
-      function(x) {
-
-        # ------------------------------------------------------
-        # Add missing columns
-        # ------------------------------------------------------
-
-        missing_cols <- setdiff(
-          detection_columns,
-          names(x)
-        )
-
-        if (
-          length(missing_cols) > 0
-        ) {
-
-          for (
-            col in missing_cols
+          if (
+            is.null(x$conf)
           ) {
 
-            x[[col]] <- NA
+            return(NA_real_)
+
           }
+
+          suppressWarnings(
+            as.numeric(
+              x$conf
+            )
+          )
+
+        },
+        numeric(1)
+      )
+
+
+      # ======================================================
+      # 9D. DETECTION SUMMARY
+      # ======================================================
+
+      has_animal <- any(
+        category == "1",
+        na.rm = TRUE
+      )
+
+
+      has_human <- any(
+        category == "2",
+        na.rm = TRUE
+      )
+
+
+      has_vehicle <- any(
+        category == "3",
+        na.rm = TRUE
+      )
+
+
+      n_animal <- sum(
+        category == "1",
+        na.rm = TRUE
+      )
+
+
+      n_human <- sum(
+        category == "2",
+        na.rm = TRUE
+      )
+
+
+      n_vehicle <- sum(
+        category == "3",
+        na.rm = TRUE
+      )
+
+
+      # ======================================================
+      # 9E. FRAME CLASS
+      # ======================================================
+
+      frame_class <- if (
+        has_animal
+      ) {
+
+        "animal"
+
+      } else if (
+        has_human
+      ) {
+
+        "human"
+
+      } else if (
+        has_vehicle
+      ) {
+
+        "vehicle"
+
+      } else {
+
+        "blank"
+
+      }
+
+
+      # ======================================================
+      # 9F. MAX CONFIDENCE
+      # ======================================================
+
+      max_confidence <- if (
+        all(is.na(confidence))
+      ) {
+
+        NA_real_
+
+      } else {
+
+        max(
+          confidence,
+          na.rm = TRUE
+        )
+
+      }
+
+
+      # ======================================================
+      # 9G. FRAME METADATA
+      # ======================================================
+
+      temp <- data.frame(
+
+        camera_id = cam_id,
+
+        frame_file = basename(
+          src_file
+        ),
+
+        frame_path = src_file,
+
+        frame_class = frame_class,
+
+        animal_detected = has_animal,
+
+        human_detected = has_human,
+
+        vehicle_detected = has_vehicle,
+
+        n_animal = n_animal,
+
+        n_human = n_human,
+
+        n_vehicle = n_vehicle,
+
+        max_confidence = max_confidence,
+
+        stringsAsFactors = FALSE
+
+      )
+
+
+      # IMPORTANT:
+      # Add one row to the list.
+      all_frames[[length(all_frames) + 1]] <- temp
+
+
+      # ======================================================
+      # 9H. EXPORT ONLY ANIMAL FRAMES
+      # ======================================================
+
+      animal_idx <- which(
+        category == "1"
+      )
+
+
+      if (
+        length(animal_idx) == 0
+      ) {
+
+        next
+
+      }
+
+
+      # ------------------------------------------------------
+      # CHECK SOURCE IMAGE
+      # ------------------------------------------------------
+
+      if (
+        !file.exists(src_file)
+      ) {
+
+        warning(
+          "Source frame not found:\n",
+          src_file
+        )
+
+        next
+
+      }
+
+
+      # ------------------------------------------------------
+      # OUTPUT FILE
+      # ------------------------------------------------------
+
+      dst_file <- file.path(
+        out_animal,
+        basename(src_file)
+      )
+
+
+      if (
+        file.exists(dst_file) &&
+        !overwrite
+      ) {
+
+        next
+
+      }
+
+
+      # ======================================================
+      # 9I. READ IMAGE
+      # ======================================================
+
+      img <- tryCatch(
+
+        jpeg::readJPEG(
+          src_file
+        ),
+
+        error = function(e) {
+
+          warning(
+            "Could not read image:\n",
+            src_file,
+            "\n",
+            conditionMessage(e)
+          )
+
+          NULL
+
         }
 
-        # ------------------------------------------------------
-        # Keep required columns
-        # ------------------------------------------------------
+      )
 
-        x <- x[
-          ,
-          detection_columns,
-          drop = FALSE
-        ]
 
-        # ------------------------------------------------------
-        # Standardize types
-        # ------------------------------------------------------
+      if (
+        is.null(img)
+      ) {
 
-        x$frame_id <- as.character(
-          x$frame_id
-        )
+        next
 
-        x$image_path <- as.character(
-          x$image_path
-        )
-
-        x$detection_id <- as.integer(
-          x$detection_id
-        )
-
-        x$category <- as.character(
-          x$category
-        )
-
-        x$confidence <- as.numeric(
-          x$confidence
-        )
-
-        x$bbox_x <- as.numeric(
-          x$bbox_x
-        )
-
-        x$bbox_y <- as.numeric(
-          x$bbox_y
-        )
-
-        x$bbox_width <- as.numeric(
-          x$bbox_width
-        )
-
-        x$bbox_height <- as.numeric(
-          x$bbox_height
-        )
-
-        x
       }
+
+
+      # ======================================================
+      # 9J. IMAGE DIMENSIONS
+      # ======================================================
+
+      img_h <- dim(img)[1]
+
+      img_w <- dim(img)[2]
+
+
+      # ======================================================
+      # 9K. CREATE OUTPUT IMAGE
+      # ======================================================
+
+      grDevices::jpeg(
+
+        filename = dst_file,
+
+        width = img_w,
+
+        height = img_h,
+
+        quality = 100
+
+      )
+
+
+      graphics::par(
+
+        mar = c(
+          0,
+          0,
+          0,
+          0
+        ),
+
+        xaxs = "i",
+
+        yaxs = "i"
+
+      )
+
+
+      # ------------------------------------------------------
+      # CREATE PLOT
+      # ------------------------------------------------------
+
+      graphics::plot(
+
+        c(
+          0,
+          img_w
+        ),
+
+        c(
+          0,
+          img_h
+        ),
+
+        type = "n",
+
+        axes = FALSE,
+
+        xlab = "",
+
+        ylab = "",
+
+        asp = 1
+
+      )
+
+
+      # ------------------------------------------------------
+      # DRAW ORIGINAL IMAGE
+      # ------------------------------------------------------
+
+      graphics::rasterImage(
+
+        img,
+
+        0,
+
+        0,
+
+        img_w,
+
+        img_h
+
+      )
+
+
+      # ======================================================
+      # 9L. DRAW ANIMAL BOUNDING BOXES
+      # ======================================================
+
+      if (
+        draw_bbox
+      ) {
+
+        for (
+          det in detections
+        ) {
+
+          # --------------------------------------------------
+          # ONLY ANIMAL
+          # --------------------------------------------------
+
+          if (
+            is.null(det$category) ||
+            as.character(det$category) != "1"
+          ) {
+
+            next
+
+          }
+
+
+          # --------------------------------------------------
+          # CONFIDENCE
+          # --------------------------------------------------
+
+          det_conf <- suppressWarnings(
+            as.numeric(
+              det$conf
+            )
+          )
+
+
+          # --------------------------------------------------
+          # THRESHOLD
+          # --------------------------------------------------
+
+          if (
+            is.na(det_conf) ||
+            det_conf < threshold
+          ) {
+
+            next
+
+          }
+
+
+          # --------------------------------------------------
+          # BOUNDING BOX
+          # --------------------------------------------------
+
+          if (
+            is.null(det$bbox) ||
+            length(det$bbox) != 4
+          ) {
+
+            next
+
+          }
+
+
+          bbox <- det$bbox
+
+
+          # --------------------------------------------------
+          # NORMALIZED COORDINATES
+          # --------------------------------------------------
+
+          x <- suppressWarnings(
+            as.numeric(
+              bbox[[1]]
+            )
+          )
+
+
+          y <- suppressWarnings(
+            as.numeric(
+              bbox[[2]]
+            )
+          )
+
+
+          w <- suppressWarnings(
+            as.numeric(
+              bbox[[3]]
+            )
+          )
+
+
+          h <- suppressWarnings(
+            as.numeric(
+              bbox[[4]]
+            )
+          )
+
+
+          # --------------------------------------------------
+          # CHECK BBOX
+          # --------------------------------------------------
+
+          if (
+            any(
+              is.na(
+                c(
+                  x,
+                  y,
+                  w,
+                  h
+                )
+              )
+            )
+          ) {
+
+            next
+
+          }
+
+
+          # ==================================================
+          # CONVERT NORMALIZED COORDINATES TO PIXELS
+          # ==================================================
+
+          x1 <- x * img_w
+
+          y1 <- y * img_h
+
+          x2 <- (
+            x + w
+          ) * img_w
+
+          y2 <- (
+            y + h
+          ) * img_h
+
+
+          # --------------------------------------------------
+          # FLIP Y-AXIS
+          # --------------------------------------------------
+
+          y1_plot <- img_h - y1
+
+          y2_plot <- img_h - y2
+
+
+          # ==================================================
+          # DRAW BOX
+          # ==================================================
+
+          graphics::rect(
+
+            xleft = x1,
+
+            ybottom = y2_plot,
+
+            xright = x2,
+
+            ytop = y1_plot,
+
+            border = "red",
+
+            lwd = 4
+
+          )
+
+
+          # ==================================================
+          # DRAW LABEL
+          # ==================================================
+
+          if (
+            label
+          ) {
+
+            graphics::text(
+
+              x = x1,
+
+              y = y1_plot + 20,
+
+              labels = paste0(
+
+                "Animal ",
+
+                sprintf(
+                  "%.2f",
+                  det_conf
+                )
+
+              ),
+
+              col = "yellow",
+
+              font = 2,
+
+              cex = 1.2,
+
+              pos = 4
+
+            )
+
+          }
+
+        }
+
+      }
+
+
+      # ======================================================
+      # 9M. CLOSE JPEG DEVICE
+      # ======================================================
+
+      grDevices::dev.off()
+
+    }
+
+  }
+
+
+  # ==========================================================
+  # 10. COMBINE FRAME METADATA
+  # ==========================================================
+
+  if (
+    length(all_frames) == 0
+  ) {
+
+    warning(
+      "No MegaDetector frame metadata was generated."
     )
 
-    detection_metadata <- do.call(
-      rbind,
-      detection_list
+    return(
+      invisible(
+        data.frame()
+      )
     )
 
-    rownames(
-      detection_metadata
-    ) <- NULL
+  }
+
+
+  metadata_md <- do.call(
+    rbind,
+    all_frames
+  )
+
+
+  rownames(
+    metadata_md
+  ) <- NULL
+
+
+  # ==========================================================
+  # 11. SAVE MEGADETECTOR METADATA
+  # ==========================================================
+
+  metadata_md_file <- file.path(
+
+    metadata_dir,
+
+    "megadetector_metadata.csv"
+
+  )
+
+
+  write.csv(
+
+    metadata_md,
+
+    metadata_md_file,
+
+    row.names = FALSE
+
+  )
+
+
+  # ==========================================================
+  # 12. MERGE WITH FRAME METADATA
+  # ==========================================================
+
+  frame_metadata_file <- file.path(
+
+    metadata_dir,
+
+    "frame_metadata.csv"
+
+  )
+
+
+  if (
+    file.exists(
+      frame_metadata_file
+    )
+  ) {
+
+    frame_metadata <- read.csv(
+
+      frame_metadata_file,
+
+      stringsAsFactors = FALSE,
+
+      check.names = FALSE
+
+    )
+
+
+    # --------------------------------------------------------
+    # REMOVE frame_path FROM MEGADETECTOR TABLE
+    # --------------------------------------------------------
+
+    metadata_md_merge <- metadata_md[
+
+      ,
+
+      setdiff(
+
+        names(metadata_md),
+
+        "frame_path"
+
+      ),
+
+      drop = FALSE
+
+    ]
+
+
+    # --------------------------------------------------------
+    # REMOVE OLD MEGADETECTOR COLUMNS
+    # --------------------------------------------------------
+
+    md_columns <- setdiff(
+
+      names(metadata_md_merge),
+
+      c(
+
+        "camera_id",
+
+        "frame_file"
+
+      )
+
+    )
+
+
+    frame_metadata <- frame_metadata[
+
+      ,
+
+      setdiff(
+
+        names(frame_metadata),
+
+        md_columns
+
+      ),
+
+      drop = FALSE
+
+    ]
+
+
+    # --------------------------------------------------------
+    # LEFT JOIN
+    # --------------------------------------------------------
+
+    frame_metadata_updated <- merge(
+
+      frame_metadata,
+
+      metadata_md_merge,
+
+      by = c(
+
+        "camera_id",
+
+        "frame_file"
+
+      ),
+
+      all.x = TRUE,
+
+      sort = FALSE
+
+    )
+
+
+    # --------------------------------------------------------
+    # SAVE UPDATED FRAME METADATA
+    # --------------------------------------------------------
+
+    frame_metadata_updated_file <- file.path(
+
+      metadata_dir,
+
+      "frame_metadata_updated.csv"
+
+    )
+
+
+    write.csv(
+
+      frame_metadata_updated,
+
+      frame_metadata_updated_file,
+
+      row.names = FALSE
+
+    )
 
   } else {
 
-    # ----------------------------------------------------------
-    # Empty detection table
-    # ----------------------------------------------------------
+    warning(
 
-    detection_metadata <- data.frame(
+      "frame_metadata.csv not found.\n",
 
-      frame_id = character(),
+      "MegaDetector metadata was saved, but no merge was performed."
 
-      image_path = character(),
-
-      detection_id = integer(),
-
-      category = character(),
-
-      confidence = numeric(),
-
-      bbox_x = numeric(),
-
-      bbox_y = numeric(),
-
-      bbox_width = numeric(),
-
-      bbox_height = numeric(),
-
-      stringsAsFactors = FALSE
     )
+
   }
 
-  # ============================================================
-  # 24. WRITE DETECTION METADATA
-  # ============================================================
 
-  write.csv(
-    detection_metadata,
-    detection_metadata_file,
-    row.names = FALSE
+  # ==========================================================
+  # 13. SAVE RUN INFORMATION
+  # ==========================================================
+
+  ended <- Sys.time()
+
+
+  run_file <- file.path(
+
+    metadata_dir,
+
+    "megadetector_run.csv"
+
   )
 
-  # ============================================================
-  # 25. CREATE FRAME-LEVEL METADATA
-  # ============================================================
 
-  frame_metadata_updated <- frame_metadata
-
-  # ------------------------------------------------------------
-  # Initialize fields
-  # ------------------------------------------------------------
-
-  frame_metadata_updated$n_detections <- 0L
-
-  frame_metadata_updated$has_animal <- FALSE
-
-  frame_metadata_updated$has_person <- FALSE
-
-  frame_metadata_updated$has_vehicle <- FALSE
-
-  frame_metadata_updated$megadetector_processed <- TRUE
-
-  # ============================================================
-  # 26. SUMMARIZE DETECTIONS
-  # ============================================================
-
-  if (
-    nrow(detection_metadata) > 0
-  ) {
-
-    # ----------------------------------------------------------
-    # Number of detections
-    # ----------------------------------------------------------
-
-    detection_count <- table(
-      detection_metadata$frame_id
-    )
-
-    frame_match <- match(
-      names(detection_count),
-      frame_metadata_updated$frame_id
-    )
-
-    valid_match <- !is.na(
-      frame_match
-    )
-
-    frame_metadata_updated$n_detections[
-      frame_match[
-        valid_match
-      ]
-    ] <- as.integer(
-      detection_count[
-        valid_match
-      ]
-    )
-
-    # ----------------------------------------------------------
-    # Animal
-    # ----------------------------------------------------------
-
-    animal_frames <- unique(
-      detection_metadata$frame_id[
-        detection_metadata$category == "1"
-      ]
-    )
-
-    animal_match <- match(
-      animal_frames,
-      frame_metadata_updated$frame_id
-    )
-
-    valid_animal <- !is.na(
-      animal_match
-    )
-
-    frame_metadata_updated$has_animal[
-      animal_match[
-        valid_animal
-      ]
-    ] <- TRUE
-
-    # ----------------------------------------------------------
-    # Person
-    # ----------------------------------------------------------
-
-    person_frames <- unique(
-      detection_metadata$frame_id[
-        detection_metadata$category == "2"
-      ]
-    )
-
-    person_match <- match(
-      person_frames,
-      frame_metadata_updated$frame_id
-    )
-
-    valid_person <- !is.na(
-      person_match
-    )
-
-    frame_metadata_updated$has_person[
-      person_match[
-        valid_person
-      ]
-    ] <- TRUE
-
-    # ----------------------------------------------------------
-    # Vehicle
-    # ----------------------------------------------------------
-
-    vehicle_frames <- unique(
-      detection_metadata$frame_id[
-        detection_metadata$category == "3"
-      ]
-    )
-
-    vehicle_match <- match(
-      vehicle_frames,
-      frame_metadata_updated$frame_id
-    )
-
-    valid_vehicle <- !is.na(
-      vehicle_match
-    )
-
-    frame_metadata_updated$has_vehicle[
-      vehicle_match[
-        valid_vehicle
-      ]
-    ] <- TRUE
-  }
-
-  # ============================================================
-  # 27. WRITE UPDATED FRAME METADATA
-  # ============================================================
-
-  write.csv(
-    frame_metadata_updated,
-    frame_metadata_updated_file,
-    row.names = FALSE
-  )
-
-  # ============================================================
-  # 28. CREATE RUN METADATA
-  # ============================================================
-
-  run_metadata <- data.frame(
+  run_info <- data.frame(
 
     run_datetime = format(
-      Sys.time(),
+
+      ended,
+
       "%Y-%m-%d %H:%M:%S"
+
     ),
 
-    project = normalizePath(
-      project,
-      winslash = "/",
-      mustWork = FALSE
-    ),
-
-    python_path = normalizePath(
-      python_path,
-      winslash = "/",
-      mustWork = FALSE
-    ),
-
-    detector_script = normalizePath(
-      detector_script,
-      winslash = "/",
-      mustWork = FALSE
-    ),
-
-    model_path = normalizePath(
-      model_path,
-      winslash = "/",
-      mustWork = FALSE
-    ),
+    project = project,
 
     threshold = threshold,
 
-    annotate = annotate,
+    overwrite = overwrite,
 
-    n_images = nrow(
-      frame_metadata
+    draw_bbox = draw_bbox,
+
+    label = label,
+
+    python_path = python_path,
+
+    detector_script = detector_script,
+
+    model_path = model_path,
+
+    n_cameras = length(
+
+      camera_folders
+
     ),
 
-    n_detections = nrow(
-      detection_metadata
+    n_frames = nrow(
+
+      metadata_md
+
     ),
 
-    n_animals = sum(
-      detection_metadata$category == "1",
+    n_animal_frames = sum(
+
+      metadata_md$animal_detected,
+
       na.rm = TRUE
+
     ),
 
-    n_persons = sum(
-      detection_metadata$category == "2",
+    n_human_frames = sum(
+
+      metadata_md$human_detected,
+
       na.rm = TRUE
+
     ),
 
-    n_vehicles = sum(
-      detection_metadata$category == "3",
+    n_vehicle_frames = sum(
+
+      metadata_md$vehicle_detected,
+
       na.rm = TRUE
+
     ),
 
-    start_time = format(
-      started,
-      "%Y-%m-%d %H:%M:%S"
-    ),
+    duration_minutes = as.numeric(
 
-    end_time = format(
-      ended,
-      "%Y-%m-%d %H:%M:%S"
-    ),
-
-    duration_seconds = as.numeric(
       difftime(
-        ended,
-        started,
-        units = "secs"
-      )
-    ),
 
-    exit_status = status,
+        ended,
+
+        started,
+
+        units = "mins"
+
+      )
+
+    ),
 
     stringsAsFactors = FALSE
+
   )
+
 
   write.csv(
-    run_metadata,
-    run_metadata_file,
+
+    run_info,
+
+    run_file,
+
     row.names = FALSE
+
   )
 
-  # ============================================================
-  # 29. SUMMARY
-  # ============================================================
 
-  n_animal <- sum(
-    detection_metadata$category == "1",
-    na.rm = TRUE
-  )
-
-  n_person <- sum(
-    detection_metadata$category == "2",
-    na.rm = TRUE
-  )
-
-  n_vehicle <- sum(
-    detection_metadata$category == "3",
-    na.rm = TRUE
-  )
+  # ==========================================================
+  # 14. SUMMARY
+  # ==========================================================
 
   message("")
   message("---------------------------------------------")
-  message("MegaDetector summary")
+  message("MegaDetector completed")
   message("---------------------------------------------")
 
   message(
-    "Images processed : ",
-    nrow(frame_metadata)
+    "Threshold       : ",
+    threshold
   )
 
   message(
-    "Total detections : ",
-    nrow(detection_metadata)
-  )
-
-  message(
-    "Animal detections: ",
-    n_animal
-  )
-
-  message(
-    "Person detections: ",
-    n_person
-  )
-
-  message(
-    "Vehicle detections: ",
-    n_vehicle
-  )
-
-  message(
-    "Annotated images : ",
-    annotate
-  )
-
-  if (annotate) {
-
-    message(
-      "Annotation folder : ",
-      annotation_dir
+    "Frames processed : ",
+    nrow(
+      metadata_md
     )
-  }
-
-  message(
-    "Detection metadata: ",
-    detection_metadata_file
   )
 
   message(
-    "Frame metadata    : ",
-    frame_metadata_updated_file
+    "Animal frames    : ",
+    sum(
+      metadata_md$animal_detected,
+      na.rm = TRUE
+    )
   )
 
   message(
-    "JSON output       : ",
-    json_output
+    "Human frames     : ",
+    sum(
+      metadata_md$human_detected,
+      na.rm = TRUE
+    )
   )
 
-  message("---------------------------------------------")
+  message(
+    "Vehicle frames   : ",
+    sum(
+      metadata_md$vehicle_detected,
+      na.rm = TRUE
+    )
+  )
 
-  # ============================================================
-  # 30. RETURN
-  # ============================================================
+  message(
+    "Animal output    : ",
+    animal_dir
+  )
+
+  message(
+    "Metadata output  : ",
+    metadata_md_file
+  )
+
+  message(
+    "Duration         : ",
+    round(
+      as.numeric(
+        difftime(
+          ended,
+          started,
+          units = "mins"
+        )
+      ),
+      2
+    ),
+    " minutes"
+  )
+
+
+  # ==========================================================
+  # 15. RETURN
+  # ==========================================================
 
   invisible(
-    list(
-
-      frame_metadata =
-        frame_metadata_updated,
-
-      detection_metadata =
-        detection_metadata,
-
-      json =
-        json_output,
-
-      run_metadata =
-        run_metadata
-    )
+    metadata_md
   )
+
 }
