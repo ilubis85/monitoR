@@ -258,18 +258,6 @@ monitoR_dashboard <- function(project) {
   # 7. Required metadata columns
   # ==========================================================
 
-  # IMPORTANT:
-  #
-  # Do NOT require has_animal here.
-  #
-  # Current MegaDetector metadata uses:
-  #   animal_detected
-  #
-  # Older metadata may use:
-  #   has_animal
-  #
-  # Therefore both are supported.
-
   required_columns <- c(
     "frame_id",
     "frame_path",
@@ -298,10 +286,6 @@ monitoR_dashboard <- function(project) {
   # ==========================================================
   # 8. Standardize animal detection information
   # ==========================================================
-
-  # ----------------------------------------------------------
-  # animal_detected
-  # ----------------------------------------------------------
 
   if (
     !"animal_detected" %in% names(meta)
@@ -497,16 +481,6 @@ monitoR_dashboard <- function(project) {
   # 11. Conservation status columns
   # ==========================================================
 
-  # IMPORTANT:
-  #
-  # Exact column names:
-  #
-  #   IUCN_2025
-  #   CITES_2025
-  #   P106_2018
-  #
-  # Do not change these names.
-
   if (
     !"IUCN_2025" %in% names(meta)
   ) {
@@ -641,7 +615,7 @@ monitoR_dashboard <- function(project) {
   ) {
 
     stop(
-      "No animal detections were found in the metadata."
+      "No animal detections still require species identification."
     )
 
   }
@@ -659,83 +633,86 @@ monitoR_dashboard <- function(project) {
     shiny::tags$head(
 
       shiny::tags$style(
-        shiny::HTML(
-          "
-          body {
-            font-family: Arial, sans-serif;
-          }
+        shiny::HTML("
 
-          .control-panel {
-            background-color: #f7f7f7;
-            padding: 20px;
-            border-radius: 8px;
-            margin-top: 15px;
-          }
+        body {
+          font-family: Arial, sans-serif;
+        }
 
-          .image-panel {
-            padding: 10px;
-          }
+        .image-panel {
+          padding: 5px;
+        }
 
-          .section-title {
-            font-weight: bold;
-            font-size: 16px;
-            margin-top: 10px;
-            margin-bottom: 10px;
-          }
+        /* Keep image within the left panel */
+        .image-panel img {
+          max-width: 100% !important;
+          width: auto !important;
+          height: auto !important;
+          object-fit: contain;
+        }
 
-          .status-box {
-            background-color: #ffffff;
-            border: 1px solid #dddddd;
-            border-radius: 6px;
-            padding: 10px;
-            white-space: pre-line;
-          }
+        .control-panel {
+          background-color: #f7f7f7;
+          padding: 15px;
+          border-radius: 6px;
+        }
 
-          .btn {
-            margin-right: 5px;
-          }
-          "
-        )
+        .status-box {
+          background-color: white;
+          border: 1px solid #dddddd;
+          border-radius: 5px;
+          padding: 8px;
+        }
+
+        .section-title {
+          font-weight: bold;
+          margin-top: 8px;
+          margin-bottom: 8px;
+        }
+
+        .btn {
+          margin-right: 5px;
+        }
+
+      ")
       )
 
     ),
 
+
     # --------------------------------------------------------
-    # Title
+    # TITLE
     # --------------------------------------------------------
 
     shiny::titlePanel(
       "monitoR — Camera Trap Species Annotation"
     ),
 
+
     # --------------------------------------------------------
-    # Main row
+    # MAIN LAYOUT
     # --------------------------------------------------------
 
     shiny::fluidRow(
 
       # ======================================================
-      # LEFT: IMAGE
+      # LEFT: IMAGE + RECORD INFORMATION
       # ======================================================
 
       shiny::column(
 
-        width = 9,
+        width = 8,
 
         class = "image-panel",
 
         shiny::h4(
-          textOutput(
-            outputId = "record_title"
-          )
+          textOutput("record_title")
         ),
 
         shiny::imageOutput(
           outputId = "animal_image",
-          height = "650px"
+          height = "auto"
         ),
-
-        shiny::hr(),
 
         shiny::h4(
           "Record Information"
@@ -743,19 +720,10 @@ monitoR_dashboard <- function(project) {
 
         shiny::tableOutput(
           outputId = "record_info"
-        ),
-
-        shiny::hr(),
-
-        shiny::h4(
-          "Current Video"
-        ),
-
-        shiny::textOutput(
-          outputId = "current_video_info"
         )
 
       ),
+
 
       # ======================================================
       # RIGHT: CONTROL PANEL
@@ -763,9 +731,13 @@ monitoR_dashboard <- function(project) {
 
       shiny::column(
 
-        width = 3,
+        width = 4,
 
         class = "control-panel",
+
+        # ----------------------------------------------------
+        # SPECIES
+        # ----------------------------------------------------
 
         shiny::h4(
           "Species Identification"
@@ -786,35 +758,34 @@ monitoR_dashboard <- function(project) {
 
         ),
 
-        shiny::hr(),
+
+        # ----------------------------------------------------
+        # IMAGE ADJUSTMENT
+        # ----------------------------------------------------
 
         shiny::h4(
           "Image Adjustment"
         ),
 
         shiny::sliderInput(
-
           inputId = "brightness",
-
           label = "Brightness:",
-
           min = 0.5,
-
           max = 2,
-
           value = 1,
-
           step = 0.05
-
         ),
 
-        shiny::hr(),
+        # ----------------------------------------------------
+        # MEGADETECTOR
+        # ----------------------------------------------------
 
         shiny::h4(
           "MegaDetector"
         ),
 
         shiny::div(
+
           class = "status-box",
 
           shiny::textOutput(
@@ -823,13 +794,17 @@ monitoR_dashboard <- function(project) {
 
         ),
 
-        shiny::hr(),
+
+        # ----------------------------------------------------
+        # CONSERVATION STATUS
+        # ----------------------------------------------------
 
         shiny::h4(
           "Conservation Status"
         ),
 
         shiny::div(
+
           class = "status-box",
 
           shiny::textOutput(
@@ -838,7 +813,10 @@ monitoR_dashboard <- function(project) {
 
         ),
 
-        shiny::hr(),
+
+        # ----------------------------------------------------
+        # NAVIGATION
+        # ----------------------------------------------------
 
         shiny::actionButton(
           inputId = "previous",
@@ -862,6 +840,7 @@ monitoR_dashboard <- function(project) {
     )
 
   )
+
 
   # ==========================================================
   # 15. SERVER
@@ -1076,6 +1055,13 @@ monitoR_dashboard <- function(project) {
           path = temp_file,
           format = "jpeg"
         )
+
+        # ----------------------------------------------------
+        # Return image
+        #
+        # height controls image size while preserving
+        # the original aspect ratio.
+        # ----------------------------------------------------
 
         list(
           src = temp_file,

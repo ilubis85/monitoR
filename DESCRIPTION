@@ -1,6 +1,6 @@
 Package: monitoR
 Title: Camera Trap Monitoring and Data Management Tools
-Version: 0.0.1
+Version: 0.0.2
 Authors@R: 
     person(
       "Muhammad",
