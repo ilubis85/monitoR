@@ -332,6 +332,7 @@ monitoR_megadetector <- function(
           shQuote(model_path),
           shQuote(cam_path),
           shQuote(md_json),
+          "--recursive",
           "--threshold",
           as.character(threshold)
         )
