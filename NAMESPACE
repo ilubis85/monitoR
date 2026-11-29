@@ -3,6 +3,7 @@
 export(monitoR_config)
 export(monitoR_dashboard)
 export(monitoR_draw_bboxes)
+export(monitoR_example)
 export(monitoR_extract_media)
 export(monitoR_megadetector)
 export(monitoR_project)

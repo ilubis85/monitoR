@@ -17,15 +17,14 @@ License: GPL-3
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Imports:
-    utils
-Suggests:
+    utils,
     shiny,
     DT,
+    magick,
+    lubridate,
+    shiny,
     jsonlite,
     dplyr,
-    stringr,
-    lubridate,
-    utils,
-    magick,
-    shiny
+    stringr
+Suggests:
 Config/roxygen2/version: 8.1.1

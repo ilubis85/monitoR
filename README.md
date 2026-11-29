@@ -139,44 +139,31 @@ example_dir
 Melihat isi data contoh:
 
 ``` r
-list.files(
-  example_dir,
-  recursive = TRUE
-)
+list.files(example_dir, recursive = TRUE)
 ```
 
-Data contoh kemudian digunakan sebagai sumber RAW:
+Tentukan lokasi folder data contoh serta folder output yang akan
+dihasilkan:
 
 ``` r
-raw <- file.path(
-  example_dir,
-  "RAW"
-)
+raw <- "D:/path/to/RAW_data"
 
-project <- file.path(
-  tempdir(),
-  "monitoR_example"
-)
+project <- "D:/path/to/Output_data"
 ```
 
 ### 2. Membuat project
 
 ``` r
-monitoR_project(
-  project = project,
-  raw = raw
-)
+monitoR_project(project = project, raw = raw)
 ```
 
 ### 3. Ekstraksi media
 
 ``` r
 frames <- monitoR_extract_media(
-  project = project,
-  fps = 0.5,
+  project = project, fps = 0.5,
   ffmpeg_path = ffmpeg_path,
-  exiftool_path = exiftool_path
-)
+  exiftool_path = exiftool_path)
 ```
 
 `fps = 0.5` menghasilkan sekitar satu frame setiap 2 detik.
@@ -194,12 +181,10 @@ metadata/
 
 ``` r
 md <- monitoR_megadetector(
-  project = project,
-  python_path = python_path,
+  project = project, python_path = python_path,
   detector_script = detector_script,
   model_path = model_path,
-  threshold = 0.2
-)
+  threshold = 0.2)
 ```
 
 Periksa hasil:
@@ -207,10 +192,7 @@ Periksa hasil:
 ``` r
 table(md$frame_class)
 
-table(
-  md$animal_detected,
-  useNA = "ifany"
-)
+table(md$animal_detected, useNA = "ifany")
 ```
 
 Frame yang terdeteksi sebagai animal akan disimpan di:
@@ -222,9 +204,7 @@ Frame yang terdeteksi sebagai animal akan disimpan di:
 ### 5. Identifikasi spesies
 
 ``` r
-monitoR_dashboard(
-  project = project
-)
+monitoR_dashboard(project = project)
 ```
 
 Frame yang terdeteksi sebagai animal kemudian dapat diidentifikasi
