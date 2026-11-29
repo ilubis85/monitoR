@@ -110,21 +110,51 @@ Media RAW **tidak diubah** oleh `monitoR`.
 
 ## Contoh penggunaan
 
-### 1. Membuat project
+Package menyediakan data kamera trap contoh di dalam `inst/extdata/example/`. Data ini digunakan untuk mendemonstrasikan workflow `monitoR` tanpa memerlukan data kamera trap pengguna.
+
+### 1. Mengakses data contoh
 
 ```r
 library(monitoR)
 
-project <- "D:/monitoR_example"
-raw <- "E:/camera_trap/RAW"
+example_dir <- monitoR::monitoR_example()
 
+example_dir
+```
+
+Melihat isi data contoh:
+
+```r
+list.files(
+  example_dir,
+  recursive = TRUE
+)
+```
+
+Data contoh kemudian digunakan sebagai sumber RAW:
+
+```r
+raw <- file.path(
+  example_dir,
+  "RAW"
+)
+
+project <- file.path(
+  tempdir(),
+  "monitoR_example"
+)
+```
+
+### 2. Membuat project
+
+```r
 monitoR_project(
   project = project,
   raw = raw
 )
 ```
 
-### 2. Ekstraksi media
+### 3. Ekstraksi media
 
 ```r
 frames <- monitoR_extract_media(
@@ -137,7 +167,16 @@ frames <- monitoR_extract_media(
 
 `fps = 0.5` menghasilkan sekitar satu frame setiap 2 detik.
 
-### 3. Deteksi MegaDetector
+Metadata hasil ekstraksi disimpan di dalam folder:
+
+```text
+metadata/
+├── frame_metadata.csv
+├── source_media_metadata.csv
+└── media_extraction_run.csv
+```
+
+### 4. Deteksi MegaDetector
 
 ```r
 md <- monitoR_megadetector(
@@ -160,7 +199,13 @@ table(
 )
 ```
 
-### 4. Identifikasi spesies
+Frame yang terdeteksi sebagai animal akan disimpan di:
+
+```text
+03_ANIMAL/
+```
+
+### 5. Identifikasi spesies
 
 ```r
 monitoR_dashboard(
@@ -170,26 +215,39 @@ monitoR_dashboard(
 
 Frame yang terdeteksi sebagai animal kemudian dapat diidentifikasi secara manual melalui dashboard.
 
-### 5. Independent events
+### 6. Independent events
 
-Setelah identifikasi spesies, data dapat diproses menjadi *independent events* untuk analisis ekologi seperti RAI, aktivitas temporal, community analysis, dan occupancy modelling.
+Setelah identifikasi spesies, data dapat diproses menjadi *independent events* untuk analisis ekologi seperti RAI, aktivitas temporal, *community analysis*, dan *occupancy modelling*.
 
 ## Contoh data
 
-Package menyediakan contoh data untuk mendemonstrasikan workflow `monitoR`. Contoh dapat digunakan untuk mengikuti tahapan:
+Contoh data disimpan secara internal dalam package pada:
 
 ```text
-Project
-  ↓
-Media extraction
-  ↓
+inst/
+└── extdata/
+    └── example/
+        └── RAW/
+```
+
+Contoh tersebut dapat digunakan untuk mengikuti tahapan:
+
+```text
+Example RAW
+     ↓
+monitoR_project()
+     ↓
+monitoR_extract_media()
+     ↓
 MegaDetector
-  ↓
+     ↓
 Species identification
-  ↓
+     ↓
 Independent events
 ```
 
+Dengan demikian, contoh pada README menggunakan **data yang tersedia bersama package**, sehingga workflow dapat direproduksi tanpa bergantung pada lokasi file RAW pengguna.
+
 ## Sitasi
 
-Lubis, M. I. (2026). monitoR: R package untuk manajemen dan analisis data kamera trap (Version 0.2). Bogor, Indonesia. https://github.com/ilubis85/monitoR
+Lubis, M. I. (2026). *monitoR: R package untuk manajemen dan analisis data kamera trap* (Version 0.2). Bogor, Indonesia. https://github.com/ilubis85/monitoR
