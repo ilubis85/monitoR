@@ -210,6 +210,16 @@ monitoR_dashboard(project = project)
 Frame yang terdeteksi sebagai animal kemudian dapat diidentifikasi
 secara manual melalui dashboard.
 
+<div class="figure" style="text-align: center">
+
+<img src="docs/Dashboard.png" alt="Tampilan Dashboard Untuk Anotasi Species" width="100%" />
+<p class="caption">
+
+Tampilan Dashboard Untuk Anotasi Species
+</p>
+
+</div>
+
 ### 6. Independent events
 
 Setelah identifikasi spesies, data dapat diproses menjadi *independent

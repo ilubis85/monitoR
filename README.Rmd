@@ -194,6 +194,10 @@ monitoR_dashboard(project = project)
 
 Frame yang terdeteksi sebagai animal kemudian dapat diidentifikasi secara manual melalui dashboard.
 
+```{r, out.width='100%', fig.align='center', fig.cap='Tampilan Dashboard Untuk Anotasi Species', echo=FALSE, warning=FALSE}
+knitr::include_graphics('D:/6_Software/myRpakcages/monitoR/docs/Dashboard.png')
+```
+
 ### 6. Independent events
 
 Setelah identifikasi spesies, data dapat diproses menjadi *independent events* untuk analisis ekologi seperti RAI, aktivitas temporal, *community analysis*, dan *occupancy modelling*.
